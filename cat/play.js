@@ -272,6 +272,7 @@ function tick(now){
  ball.position.y=game?ball.position.y:.088+.32*ball.scale.x;ballShadow.position.set(ball.position.x,.101,ball.position.z)
  if(clock>marker.until)marker.visible=false
  for(const c of visible)animateCat(c,dt)
+ room.userData.sky?.position.copy(camera.position)
  ambientMotion();festiveMotion();renderer.render(scene3,camera)
 }
 if(renderer){

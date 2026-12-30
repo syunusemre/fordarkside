@@ -17,7 +17,8 @@ function render(){
  $('cat').innerHTML=kitty(p.i,false,p.acc)
  $('profile').innerHTML=kitty(p.i,true,p.acc)+'<div><strong></strong><small>Sv. '+(1+Math.floor(p.xp/100))+'<meter min="0" max="100" value="'+p.xp%100+'"></meter></small></div>'
  $('profile').querySelector('strong').textContent=p.name
- $('coins').innerHTML=icon('coin')+data.money+'<b>+</b>'
+ $('coins').title=data.money+' altın'
+ $('coins').innerHTML=icon('coin')+(data.money>=10000&&innerWidth<=760?new Intl.NumberFormat('tr-TR',{notation:'compact',maximumFractionDigits:1}).format(data.money):data.money)+'<b>+</b>'
  $('stats').innerHTML=p.v.map((v,i)=>`<div title="${needs[i]} %${Math.round(v)}">${icon(['fish','heart','bolt'][i])}<span><i style="width:${v}%"></i></span></div>`).join('')
  $('profile').querySelector('div').insertAdjacentHTML('beforeend','<small>'+stage(p)+' · '+traits[p.trait]+'</small>')
  $('stats').classList.toggle('hungry',p.v[0]<=20)
@@ -31,7 +32,7 @@ let timer, busy=false
 function greet(){
  if(!pet())return
  const p=pet(),min=Math.min(...p.v)
- $('bubble').innerHTML=p.v[0]<=20?'Acıktım!':min<25&&p.v.indexOf(min)!==0?['Acıktım!','Oynayalım mı?','Uykum geldi…'][p.v.indexOf(min)]:'Miyav! '+icon('heart')
+ $('bubble').innerHTML=p.v[0]<=20?'Acıktım!':min<25&&p.v.indexOf(min)!==0?['Acıktım!','Oynayalım mı?','Uykum geldi…'][p.v.indexOf(min)]:((p.bond||0)>=200?'En iyi dostum! ':(p.bond||0)>=100?'Seni özledim! ':'Miyav! ')+icon('heart')
 }
 function speak(msg){
  clearTimeout(timer)
@@ -51,6 +52,7 @@ function legacyAct(a){
  const level=p.xp%100+xp>=100
  p.xp+=xp
  data.money+=xp/2+(level?30:0)
+ journal.record(a,[p])
  render()
  busy=true
  $('cat').className=['eat','play','love','sleep'][a]
@@ -88,7 +90,7 @@ function list(){
  }).join('')+'</div>')
  panel.querySelectorAll('button').forEach((b,i)=>{
  const p=data.pets.find(p=>p.i===i)
- b.querySelector('small').textContent=p?p.name+(p.v[0]<=20?' · Acıktım!':''):breeds[i][1]
+ b.querySelector('small').textContent=p?p.name+' · ♥ '+(journal.rank(p)+1)+(p.v[0]<=20?' · Acıktım!':''):breeds[i][1]
  b.onclick=()=>p?select(i):namePet(i)
  if(p){
  const card=document.createElement('div'),remove=document.createElement('button')
@@ -129,6 +131,7 @@ function profile(){
  const p=pet()
  openPanel(breeds[p.i][0],`<div class="details">${kitty(p.i,true,p.acc)}<h3></h3>Seviye ${1+Math.floor(p.xp/100)} · ${p.xp%100}/100 XP<p>${needs.map((n,j)=>n+' %'+Math.round(p.v[j])).join(' · ')}</p><button class="primary">Adını değiştir</button></div>`)
  panel.querySelector('h3').textContent=p.name;lifePanel(p)
+ panel.querySelector('h3').after(journal.card(p))
  panel.querySelector('button').onclick=()=>namePet(p.i,p)
 }
 $('profile').onclick=profile

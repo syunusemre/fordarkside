@@ -85,6 +85,7 @@ function extraWear(c,i){
  }else if(slot===4){
  g.parts=c.legs.map(({leg})=>{
  const sock=group(leg)
+ leg.socks??=[];leg.socks.push(sock)
  oval(sock,color,0,-.677,.048,.164,.128,.203)
  disc(sock,color,0,-.551,0,.146,.236)
  disc(sock,white,0,-.439,0,.159,.065)

@@ -4,7 +4,7 @@ function contactHeight(c){
  if(home!==0)return 0
  const x=c.x/Math.min(1,half*.205),z=c.z-.95
  if((x/4)**2+(z/2.54)**2<1)return .091
- if((x/4.38)**2+(z/2.86)**2<1)return .048
+ if((x/4.38)**2+(z/2.86)**2<1)return .093
  return 0
 }
 function sitControl(){
@@ -73,6 +73,8 @@ function poseCat(c,dt,a){
  c.ears.forEach((ear,i)=>ear.rotation.x=.13+Math.sin(phase*4+i)*.24*Math.pow(Math.max(0,Math.sin(phase*.64+i*3)),18))
  body.position.y=mix(.012+.031*stride*Math.cos(2*c.step)+.009*Math.sin(phase)+paw*.09+(scratching?.19:0),0)
  body.rotation.set(mix(tilt+(scratching?-.39:0),0),0,mix(.037*stride*Math.sin(c.step),0))
+ body.position.x=.027*stride*Math.sin(c.step+.6)*(1-f)
+ body.rotation.y=.048*stride*Math.sin(c.step)*(1-f)
  const belly=upright?.67:loaf?.49:.444
  trunk.position.set(mix(0,curled?.09:0),mix(.84,belly+breath),mix(-.1,upright?-.12:-.14))
  trunk.scale.set(mix(.46,curled?.655:loaf?.54:.48),mix(.52,(upright?.492:belly)+breath),mix(.92,curled?.61:upright?.789:.76))
@@ -85,8 +87,16 @@ function poseCat(c,dt,a){
  collar.position.set(hx*f,mix(1.07,hy-.24),mix(.48,hz-.078))
  collar.scale.setScalar(mix(1,upright?.94:.73))
  head.position.set(hx*f,mix(1.42,hy),mix(.65,hz))
- const look=kind===4?.52*Math.sin(t*1.24):.16*Math.sin(t*.86)
+ const look=kind===4?.45*Math.sin(t*1.04):.14*Math.sin(t*.86)
  head.rotation.set(mix(-.22+(doing==='eat'?.56+.24*Math.sin(clock*10):playing?.48:.062*Math.sin(phase)),kind>=3?-.16+.06*Math.sin(t):curled?.27:.21),mix(.12*Math.sin(phase*.65)+.086*Math.sin(phase*.33),kind>=3?look:curled?1.02:kind===2?-.46:.05),mix(doing==='love'?.24:.046*Math.cos(phase),curled?-.36:kind===2?.3:.06*Math.sin(t)))
+ if(data.motion&&!rest&&!c.groom){
+  const scan=Math.sin(phase*.47+c.p.i)*Math.sin(phase*.23)
+  head.rotation.y+=scan*(moving?.045:.22)
+  head.rotation.z+=.045*scan
+  if(doing==='love')head.rotation.z+=.14*Math.sin(clock*5)
+  head.position.y+=.019*stride*Math.cos(c.step*2+.65)
+  c.ears.forEach((ear,i)=>ear.rotation.y=(i?1:-1)*.24+scan*.26)
+ }
  for(const eye of c.eyes){
  eye.pupil.scale.x+=(studio.pupilWidth-eye.pupil.scale.x)*Math.min(1,dt*4)
  if(!eye.lid){
@@ -94,19 +104,22 @@ function poseCat(c,dt,a){
  eye.lid=new T.Mesh(new T.TubeGeometry(arc,16,.015,7,false),material('#392326'))
  eye.add(eye.lid)
  }
- const closed=rest||doing==='love'
- eye.scale.y=closed?1:clamp(Math.abs(phase%8-1)*6,.06,1)
+ const trusted=(c.p.bond||0)>=15
+ const blink=trusted&&!moving&&!doing?clamp(Math.abs(phase%18-6)*1.45,.045,1):1
+ const closed=rest||doing==='love'||blink<.12
+ eye.scale.y=closed?.97:.95*blink*clamp(Math.abs(phase%9-1)*5,.06,1)
  for(const part of eye.children)part.visible=part===eye.lid?closed:!closed
  }
  c.legs.forEach(({leg,phase:s,side})=>{
  const front=side===1,sign=s*side
- const step=c.step+(s===1?0:Math.PI)+(front?.37:0)
- const walk=scratching&&front?-1.1+.47*Math.sin(clock*15+s*1.59):front&&playing?-paw*(s===1?1.36:.22):-.51*stride*Math.sin(step)-side*lift*.57
+ const step=c.step+(s===1?0:Math.PI)+(front?.91-.67*clamp((c.speed-2.2)/2,0,1):0)
+ const walk=scratching&&front?-1.1+.47*Math.sin(clock*15+s*1.59):front&&playing?-paw*(s===1?1.36:.22):-side*lift*.57
  const straight=upright&&front
  const length=straight?1:front?.55:.65
  leg.rotation.x=mix(walk,0)
  leg.scale.y=mix(1,length)
- leg.position.set(mix(sign*.267,sign*(front?loaf?.141:.214:upright?.325:.31)),mix(.79+.14*stride*Math.max(0,Math.cos(step)),length*.793),mix(side*.54,front?curled?.21:loaf?.23:upright?.39:.785:-.19))
+ leg.position.set(mix(sign*.267,sign*(front?loaf?.141:.214:upright?.325:.31)),mix(.79,length*.793),mix(side*.54,front?curled?.21:loaf?.23:upright?.39:.785:-.19))
+ legMotion(c,leg,front,sign,step,playing||scratching?0:stride,f)
  const thigh=leg.children[0]
  thigh.scale.x=mix(.17,!front&&upright?.246:.17)
  thigh.scale.z=mix(front?.172:.226,!front?.365:.172)
@@ -121,6 +134,7 @@ function poseCat(c,dt,a){
  }
  tail.rotation.set(-.39+.18*Math.sin(phase*.7)-f,.16*Math.sin(phase),.49*Math.sin(phase*.84)+.24)
  tail.visible=f<.45
+ tailWave(c,phase,stride)
  c.tails??={}
  if(!tail.visible&&!c.tails[kind])c.tails[kind]=restTail(c,kind)
  for(const [id,g] of Object.entries(c.tails)){

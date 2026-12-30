@@ -77,7 +77,7 @@ function interior(){
  const active=(f,g,title,key,x,z)=>{if(f===(up?loft:lower))pointOfInterest(g,title,key,x,z)}
  for(const f of [lower,loft]){
  const high=f===loft,wall=high?'#a6b6cc':'#f2ca98',drape=high?'#8973af':'#cb755f'
- for(let j=0;j<17;j++)block(f,j%2?'#d79b6e':'#dea676',high?2:0,-.16,-4.03+j*.51,high?16.1:20.3,.31,.506)
+ for(let j=0;j<17;j++)surface(block(f,j%2?'#d79b6e':'#dea676',high?2:0,-.16,-4.03+j*.51,high?16.1:20.3,.31,.506),'wood')
  block(f,'#77452f',high?2:0,-.22,4.37,high?16.26:20.5,.38,.19)
  block(f,wall,0,2.44,-4.36,20.4,4.98,.33)
  block(f,high?'#c4adcf':'#a5bcab',6.25,2.44,-4.17,7.5,4.98,.14)

@@ -6,14 +6,14 @@ function growFur(body,head,long,i){
  const {position:p,color:c}=mesh.geometry.attributes
  const points=[],colors=[],normals=[]
  const face=mesh.parent===head
- const base=long?.143:.076
+ const base=long?.133:.063
  for(let j=0;j<p.count;j++){
  const x=p.getX(j),y=p.getY(j),z=p.getZ(j)
  if(Math.random()>.8||face&&z>.47&&y<.36&&y>-.61)continue
  const len=base*(.51+Math.random()*.67)*(face&&y<.1?1.3:1)
- const a=Math.random()*6.28,w=.012+Math.random()*.013
+ const a=Math.random()*6.28,w=.008+Math.random()*.011
  const vx=Math.sin(a)*w,vy=Math.cos(a)*w,vz=Math.cos(2*a)*w
- points.push(x-vx,y-vy,z-vz,x+vx,y+vy,z+vz,x*(1+len),y*(1+len)-len*.54,z*(1+len)-len*(face?.28:.64))
+ points.push(x-vx,y-vy,z-vz,x+vx,y+vy,z+vz,x*(1+len*(face?1.19:1)),y*(1+len)-len*(face?.92:.53),z*(1+len)-len*(face?.38:1.02))
  for(const light of [.81,.89,1.14]){
  colors.push(c.getX(j)*light,c.getY(j)*light,c.getZ(j)*light)
  normals.push(x,y,z)
@@ -69,10 +69,10 @@ function shadow(g,x,y,z,w,d){
 function plant(g,x,z,s){
  const p=group(g,x,0,z);p.scale.setScalar(s)
  shadow(p,0,.02,0,.95,.68)
- disc(p,'#df8554',0,.45,0,.49,.9);disc(p,'#ffe3aa',0,.87,0,.55,.17)
+ oval(p,'#d5774d',0,.45,0,1,1,1,shape('pot',()=>new T.CylinderGeometry(.498,.36,.89,40)));disc(p,'#ffe3aa',0,.87,0,.55,.17)
  for(let j=0;j<13;j++){
  const a=j*2.4
- const leaf=oval(p,['#4d9e6c','#91c95b','#67b870'][j%3],Math.sin(a)*.42,1.31+(j%4)*.22,Math.cos(a)*.38,.22,.63,.14)
+ const leaf=oval(p,['#4d9e6c','#91c95b','#67b870'][j%3],Math.sin(a)*.42,1.31+(j%4)*.22,Math.cos(a)*.38,.204,.63,.064)
  leaf.rotation.z=-Math.sin(a)*.86;leaf.rotation.x=Math.cos(a)*.71
  }
 }
@@ -91,7 +91,7 @@ function buildPlace(){
  const z=-5+j*.59
  for(let b=-3;b<=3;b++)block(room,['#e8aa6f','#f4b977','#efb177','#f1b67e'][(j+b+4)%4],b*4+(j%3)*1.32,-.098,z,3.985,.19,.582)
  }
- block(room,'#ffd7a6',0,4,-5.45,44,12,.3)
+ block(room,'#ffe0b8',0,4,-5.45,44,12,.3)
  for(let j=-18;j<=18;j++)block(room,'#ffc997',j*.66,4,-5.28,.21,9,.028)
  block(room,cream,0,.22,-5.14,40,.44,.22)
  const windowFrame=group(room,-half*.46,3.26,-5.04)
@@ -168,6 +168,7 @@ function buildPlace(){
  disc(post,cream,.46,1.62,0,.017,.65)
  oval(post,'#ee5572',.46,1.28,0,.169)
  buildExplore();park();loadDecor();finishMaterials();studio.refresh();room.traverse(m=>{if(m.isMesh&&!m.material.transparent){m.receiveShadow=true;m.castShadow=m.position.y>0&&m.position.z>-5}})
+ landscapeDetails()
  if(home>=8)finishHouse()
  ball=group(room,home>=8?-.65:-half*.46,.37,1.58)
  oval(ball,'#e94771',0,0,0,.318)

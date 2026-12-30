@@ -124,6 +124,7 @@ const studio=(()=>{
     }
    }
   }
+  horizonLight(mode)
   const outside=home>0&&home<8
   scene3.fog=outside?new T.Fog(scene3.background,24,68):null
  }

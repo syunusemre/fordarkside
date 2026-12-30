@@ -192,7 +192,9 @@ function cleanRecord(g){
     !index(g.place,locations.length)||!value(g.money,1e12)||
     !Array.isArray(g.owned)||!g.owned.every(product)||
     !Array.isArray(g.decor)||g.decor.length>furniture.length)throw Error()
+ if(g.daily!==undefined&&!journal.safe(g.daily))throw Error()
  for(const p of g.pets){
+  if(p.bond!==undefined&&(!Number.isInteger(p.bond)||!value(p.bond,200)))throw Error()
   if(!index(p.i,breeds.length)||!index(p.trait,traits.length)||!value(p.xp,1e12)||
      !value(p.born,1e14)||!value(p.time,1e14)||!product(p.acc)||
      typeof p.name!=='string'||p.name.length>40||!Array.isArray(p.v)||p.v.length!==3||

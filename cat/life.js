@@ -26,7 +26,7 @@ function jealous(favorite){
 function lifeFrame(c){
  const growth=maturity(c.p),size=scale*(.78+.26*growth)
  c.root.scale.setScalar(size)
- c.head.scale.setScalar(([2,9,11].includes(c.p.i)?1:.91)*(1.12-.12*growth))
+ c.head.scale.setScalar(([2,9,11].includes(c.p.i)?1:.91)*(1.03-.18*growth))
  c.ring.scale.setScalar(size)
  if(!c.warning){
  c.warning=document.createElement('div')

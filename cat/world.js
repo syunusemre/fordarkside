@@ -55,9 +55,19 @@ function coat(i,head){
  col.lerp(new T.Color(mark),m*.88)
  if(head&&['stripe','split','spot'].includes(type)&&z>.55&&y<.18-1.85*x&&y>-.8)col.set('#fff4df')
  col.multiplyScalar((.92+.15*Math.random())*(1+.17*y))
+ // Round the cheekbones, soften the forehead and taper the waist behind the ribs.
+ if(head){
+  const cheek=Math.exp(-(((y+.22)*3.8)**2))
+  pos.setXYZ(n,pos.getX(n)*(.95+.07*cheek-.14*Math.max(0,-y-.33)),y,z*(1-.09*Math.max(0,y)))
+  if(z>.36)col.multiplyScalar(1-.29*Math.exp(-(((x-.435)*6)**2+((y-.1)*6)**2)))
+ }else{
+  const waist=Math.exp(-(((z+.28)*4)**2))
+  pos.setXYZ(n,pos.getX(n)*(1-.115*waist),y+.105*waist*Math.max(0,-y),z)
+ }
  colors.push(col.r,col.g,col.b)
  }
  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+ geo.computeVertexNormals()
  return geo
 }
 function model(root,i){
@@ -88,25 +98,23 @@ function model(root,i){
  legs.push({leg,phase:s*side,side})
  oval(leg,fur,0,-.238,0,.17,side===1?.405:.352,side===1?.172:.226)
  oval(leg,fur,0,-.49,0,.131,.25,.131)
- oval(leg,feet,0,-.679,.048,.152,.121,.192)
+ oval(leg,feet,0,-.679,.048,.157,.127,.202,pawShape())
  }
  const ear=group(head,s*.424,.458,-.025)
  ear.rotation.z=-s*(i===11?1.55:.39)
  oval(ear,point||type==='van'?dark:fur,0,0,0,.292,i===7?.51:.4,.175,earGeo)
- oval(ear,'#ed978d',0,.036,.054,.219,.297,.135,earGeo)
+ oval(ear,'#d9827c',0,.036,.054,.219,.297,.135,earGeo)
+ for(let j=0;j<3;j++)oval(ear,white,(j-1)*.058,-.094,.18,.042,.101+j*.013,.024,earGeo).rotation.z=(1-j)*.27
  if(fluff)for(let j=0;j<4;j++)oval(head,fur,s*(.53-.029*j),-.055*j,0,.133,.24,.27,earGeo).rotation.z=s*(1.7+j*.27)
  const e=group(head,s*.285,.048,.477)
- e.scale.set(.92,1,.95);e.rotation.y=s*.37;eyes.push(e)
+ e.scale.set(.93,.95,.95);e.rotation.y=s*.37;eyes.push(e)
  oval(e,'#3e251f',0,0,0,.163,.179,.095)
- oval(e,gloss(i===3&&s===1?'#edb235':eye),0,-.006,.017,.146,.159,.1)
+ oval(e,irisMaterial(i===3&&s===1?'#edb235':eye),0,-.006,.017,.15,.163,.101,irisShape())
  e.pupil=oval(e,gloss(pupil),0,.012,.056,.078,.14,.085)
  oval(e,new T.MeshBasicMaterial({color:0xffffff}),-.042,.076,.134,.033)
- oval(e,'#ffffff',.055,-.046,.131,.014)
+ oval(e,shape('catchlight',()=>new T.MeshBasicMaterial({color:'#e7faff'})),.048,-.047,.133,.014)
  oval(head,white,s*.112,-.153,.491,.173,.138,.126)
- for(let k=-1;k<=1;k++){
- const w=oval(head,'#ffeed7',s*.46,-.162+k*.061,.553,.339,.004,.004)
- w.rotation.z=s*k*.13;w.rotation.y=s*.15
- }
+ whiskers(head,s)
  oval(head,'#49292b',s*.048,-.18,.611,.053,.009,.008).rotation.z=s*.22
  oval(acc[1],'#ef397c',.38+.123*s,.48,.3,.134,.104,.073).rotation.z=s*.32
  oval(acc[3],'#242035',s*.286,.042,.617,.226,.189,.05).rotation.y=s*.31

@@ -26,6 +26,7 @@ function act(a){
  if(!waking&&list.every(c=>c.cool>clock&&state(c)===['eat','play','love','sleep'][a]))return
  chase=null
  if(game?.team.some(c=>list.includes(c)))game=null
+ const cared=[]
  let total=0
  for(const c of list){
  const p=c.p
@@ -38,9 +39,11 @@ function act(a){
  c.action=['eat','play','love','sleep'][a]
  c.until=a===3?Infinity:clock+1.9
  decay(p)
- const j=[0,1,1,2][a],xp=c.cool>clock?0:p.v[j]===100&&a!==1?2:10
+ c.careTimers??=[0,0,0,0]
+ const j=[0,1,1,2][a],xp=c.careTimers[a]>clock?0:p.v[j]===100&&a!==1?2:10
  if(a===0)p.v[0]=100
  if(xp){
+ cared.push(p);c.careTimers[a]=clock+1.4
  p.v[j]=Math.min(100,p.v[j]+[30,28,12,45][a])
  if(a===1){p.v[2]=Math.max(0,p.v[2]-10)}
  data.money+=xp/2+(p.xp%100+xp>=100?30:0)
@@ -50,10 +53,11 @@ function act(a){
  if(studio.prefs.freedom===2&&!multi&&a===2)jealous(list[0])
  if(a===3&&!waking&&multi)snuggle(list,true)
  if(a===1)playBall(list)
+ const affection=journal.record(a,cared)
  render();sleepLabel()
  const msg=waking?'Günaydın!':['Afiyet olsun!','Oyun zamanı!','Mırrr…','Tatlı rüyalar…'][a]
- speak(msg)
- tip((multi?list.length+' kedi · ':'')+msg+(total?'  +'+total+' XP':''))
+ speak(a===2&&journal.rank(pet())>=2?'İyi ki varsın!':msg)
+ tip((multi?list.length+' kedi · ':'')+msg+(total?'  +'+total+' XP':'')+affection)
 }
 function social(list){
  if(!data.motion||dialog.open)return

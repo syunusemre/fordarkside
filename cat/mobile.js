@@ -30,6 +30,7 @@ function settingsPage(title,body,back){
 }
 function showGuide(){
  const entries=[
+ ['Görevler ve dostluk nasıl ilerler?', 'Üstteki görev panosundan her gün üç görev alırsın. Görevi tamamlayınca altınına dokun. Gün değişince alınmayan ödüller silinir. Toplu bakım görevi bir kez ilerletir. Her kedi beslenince 3, oynayınca 4, sevilince 5, uyutulunca 2 dostluk puanı kazanır. Dostluk arttıkça yavaş göz kırpma ve özel selamlar açılır.'],
  ['Kedimi nasıl yönlendiririm?', 'Tekli modda bir kedi seç ve gideceği yere dokun. Toplu modda bütün kediler komutu uygular. Bir kediyi ayrı hareket ettirmek için sürükle. Tek Kedi modunda yalnızca seçtiğin kediyi görürsün.'],
  ['Kamerayı nasıl kullanırım?', 'Boş bir yerde sürükleyerek etrafına bak. İki parmakla veya fare tekerleğiyle yakınlaş. Yuvarlak ok kamerayı başlangıç açısına döndürür.'],
  ['Birlikte nasıl oynarlar?', 'Toplu modda Oyna ile kedileri topun peşine gönder. Bir kediyi diğerinin üzerine sürüklediğinde birbirlerini temizlerler. Toplu modda Uyut ile yan yana uyurlar.'],

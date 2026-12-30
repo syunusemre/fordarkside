@@ -219,3 +219,52 @@ body:not(.photoMode) #photoTop{display:none}
 #photoTop{position:fixed;z-index:30000;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:8px}
 #photoTop button{min-height:46px;min-width:46px;font-size:20px}
 #photoTop #lightCycle{font-size:14px;min-width:140px}
+
+#daily{position:relative;gap:5px;min-height:52px;font-size:14px;padding:3px 12px 7px}
+#daily svg{width:31px}
+#daily b:not(:empty){position:absolute;right:-5px;top:-7px;display:grid;place-items:center;background:#d74845;border:2px solid #fff4d2;color:white;min-width:22px;height:22px;font-size:12px;border-radius:22px}
+#journal{padding-top:8px}
+#friend>strong{font-size:17px;overflow-wrap:anywhere}
+.bond{margin:9px auto 15px;max-width:400px;text-align:left;padding:13px 15px;border-radius:18px;background:linear-gradient(125deg,#ffe1d1,#ffecd2);border:1px solid #edb292}
+.bond div{display:flex;align-items:center;gap:8px}
+.bond b{margin-left:auto;font-size:13px}
+#panel .bond svg{margin:0;width:25px;height:25px}
+#panel .bond small,.task small{display:block;font-size:13px;color:#804739}
+#panel .bond progress,.task progress{display:block;width:100%;height:10px;accent-color:#dc5966;margin:6px auto}
+.task{display:flex;align-items:center;gap:12px;text-align:left;background:#fffdf5;border:1px solid #edc5a1;border-radius:17px;box-shadow:0 3px #edc9a5;margin:12px 0;padding:12px}
+.task>svg{width:40px}
+.task>div{flex:1}
+.task small{margin-top:3px}
+.task button{background:#ffda79;min-height:44px;font-size:14px;border-width:2px;border-radius:14px;padding:5px 10px 7px}
+.task button:disabled{background:#fff3da;box-shadow:none;color:#71442c;border-color:#efd5b6;opacity:1}
+#panel #claimNote,#panel #dayNote{font-size:13px;margin:9px auto}
+@media(max-width:1100px),(pointer:coarse),(max-height:600px){
+ #daily{padding:4px 5px 7px;width:44px;min-height:44px;border-radius:50%}
+ #daily span{display:none}
+ #daily svg{width:27px}
+}
+@media(max-width:390px) and (orientation:portrait){
+ #coins b{display:none}
+ header{gap:5px}
+ #profile{max-width:42vw}
+ #coins{gap:2px;font-size:13px}
+ .task{padding:9px;gap:7px}
+ .task>svg{width:29px}
+ .task button{font-size:12px;padding:5px 6px}
+}
+
+@media(max-width:450px) and (orientation:portrait){
+ #coins b{display:none}
+ #coins{gap:2px;font-size:13px}
+ #profile{max-width:calc(100vw - 215px)}
+ #profile small:last-child{overflow:hidden}
+}
+@media(max-width:365px) and (orientation:portrait){
+ #profile svg{width:31px;height:31px}
+ #profile small:last-child{display:none}
+ #profile meter{width:26px}
+ #profile{max-width:calc(100vw - 207px);padding-right:6px}
+ #profile strong{font-size:14px}
+ #coins{padding-inline:4px;font-size:12px}
+ #coins svg{width:19px}
+}
