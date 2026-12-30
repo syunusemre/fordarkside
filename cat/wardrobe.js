@@ -1,3 +1,4 @@
+const items=['Aksesuarsız','Pembe Fiyonk','Altın Taç','Güneş Gözlüğü','Papatya','Denizci Şapkası','Yuvarlak Gözlük','Kış Beresi','Kiraz Toka','Silindir Şapka','Tavşan Kulakları','Çiçek Tacı','Sihirbaz Şapkası','Yıldız Toka','Hasır Şapka','Kulaklık'],prices=[0,60,180,90,35,85,55,65,45,95,105,120,145,40,75,115]
 const slots=['Baş','Göz','Gövde','Boyun','Pati','Mama kabı']
 const extras=[
  ['Noel Şapkası',0,60,'#e62e42'],['Geyik Boynuzu',0,85,'#95552e'],

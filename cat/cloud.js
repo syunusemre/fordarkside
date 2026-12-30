@@ -65,6 +65,27 @@ function showConflict(){
   conflict=null;dialog.close();sync()
  }
 }
+let inbox=[],stopInbox,isAdmin=false
+function monitor(){
+ if(stopInbox||!PatiFirebase.observe)return
+ PatiFirebase.authorized().then(()=>{
+  isAdmin=true
+  if($('accountActions')&&dialog.open)account()
+ }).catch(()=>{})
+ stopInbox=PatiFirebase.observe(playerId,list=>{
+  inbox=list
+  if(inbox.length)window.queueCloud()
+ },()=>{stopInbox=null;retry=true})
+}
+function award(g,r){
+ if(r.item&&!g.owned.includes(r.item)){
+  g.owned.push(r.item)
+  return items[r.item]||extras[r.item-16][0]
+ }
+ const coins=r.coins||prices[r.item]||extras[r.item-16][2]
+ g.money=Math.min(1e12,g.money+coins)
+ return coins+' altın'
+}
 async function sync(force=false){
  if(!supported||!playerId||pending||expired||localStorage['pati.player']!==playerId)return
  if(!navigator.onLine){retry=true;report('Çevrimdışısın. İlerlemen bu cihazda saklanıyor.');return}
@@ -73,7 +94,7 @@ async function sync(force=false){
  try{
   if(!progressMeta.dirty||!session){
    const r=await api('load',{rev:progressMeta.rev})
-   session=r;remoteRev=Math.max(remoteRev,r.rev)
+   session=r;monitor();remoteRev=Math.max(remoteRev,r.rev)
    if($('mail'))$('mail').textContent=r.email
    if(r.rev!==progressMeta.rev){
     if(!r.game)throw Error()
@@ -94,12 +115,24 @@ async function sync(force=false){
     useSave(playerId,other);return
    }
   }
-  if(progressMeta.dirty){
+  const reward=inbox[0]
+  if(progressMeta.dirty||reward){
    const snapshot=progressMeta.game
-   const result=await api('save',{game:snapshot,rev:progressMeta.rev})
-   Object.assign(progressMeta,result,{dirty:snapshot!==progressMeta.game})
+   const next=reward?{...snapshot,owned:[...snapshot.owned]}:snapshot
+   if(reward)award(next,reward)
+   const result=await api('save',{game:next,rev:progressMeta.rev,reward:reward?.id})
+   const changed=snapshot!==progressMeta.game
+   if(reward){
+    inbox=inbox.filter(r=>r.id!==reward.id)
+    const label=award(data,reward)
+    progressMeta.game=JSON.parse(JSON.stringify(data))
+    baseline=progressSignature(data)
+    tip('Hediye geldi! '+label)
+   }
+   Object.assign(progressMeta,result,{dirty:changed})
    storeMeta()
-   if(progressMeta.dirty)window.queueCloud()
+   if(reward)render()
+   if(progressMeta.dirty||inbox.length)window.queueCloud()
   }
   report(progressMeta.dirty?'Kaydediliyor…':'Eşitlendi · '+new Date(progressMeta.updated).toLocaleString('tr-TR'))
  }catch(e){
@@ -225,6 +258,11 @@ function account(){
  }
  if(playerId){
   $('mail').textContent=session?.email||'Pati Evi hesabı'
+  const uid=document.createElement('small')
+  uid.textContent='Oyuncu ID · '+playerId
+  uid.style.userSelect='text'
+  $('mail').after(uid)
+  if(isAdmin&&!expired)add('Yönetim paneli',()=>window.open('./admin.html','_blank','noopener'))
   if(!expired)add(conflict?'Kayıt seç':'Şimdi eşitle',()=>sync(true))
   if(localStorage['pati.backup.'+playerId])add('Yedek kaydı incele',()=>{
    const backup=JSON.parse(localStorage['pati.backup.'+playerId])
@@ -236,7 +274,7 @@ function account(){
    if(pending)return report('Eşitleme bitince tekrar dene.')
    if(progressMeta.dirty&&!confirm('Bekleyen kayıt bu cihazda kalacak. Çıkılsın mı?'))return
    try{
-    await api('logout')
+    stopInbox?.();await api('logout')
     localStorage.removeItem(pref)
     localStorage.removeItem('pati.player')
     location.reload()
@@ -325,7 +363,7 @@ window.addEventListener('storage',e=>{
  if(e.key==='pati.player'&&localStorage.getItem(e.key)!==(playerId||null))location.reload()
 })
 document.addEventListener('visibilitychange',()=>{if(progressMeta.dirty||(!document.hidden&&(retry||remoteRev>progressMeta.rev)))sync()})
-setInterval(()=>{if(!document.hidden&&(retry||remoteRev>progressMeta.rev||progressMeta.dirty))sync();checkFood()},30000)
+setInterval(()=>{if(!document.hidden&&(retry||inbox.length||remoteRev>progressMeta.rev||progressMeta.dirty))sync();checkFood()},30000)
 sync()
 })()
 
