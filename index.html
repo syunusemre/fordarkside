@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f0f19">
+<title>Fordarkside • Oyunlar</title>
+<meta name="description" content="Fordarkside oyunları. Pati Evi'nde kendi kedilerini sahiplen, birlikte oyna ve evini dekore et.">
+<link rel="icon" href="./mark.svg">
+<link rel="stylesheet" href="./portal.css">
+<script defer src="./portal.js"></script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+<symbol id="heart" viewBox="0 0 24 24"><path d="M12 21S2 14.7 2 8.2C2 2.7 9 .9 12 6c3-5.1 10-3.3 10 2.2C22 14.7 12 21 12 21Z"/></symbol>
+<symbol id="pad" viewBox="0 0 24 24"><path d="M7 5h10q4 0 5 12c.3 3-2.5 3.8-4.5 1l-2-2.5h-7l-2 2.5C4.5 20.8 1.7 20 2 17Q3 5 7 5Z M6 10.3h4m-2-2v4m7-1h.1m2.3-2.2h.1"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 4q0-3 3-1.5l13 8q2 1.5 0 3l-13 8Q5 23 5 20Z"/></symbol>
+<symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 5v1"/></symbol>
+</svg>
+<header><div class="row">
+<a class="brand" href="./"><img src="mark.svg" alt="" width="44" height="44">for<span>darkside</span></a>
+<nav aria-label="Oyun listesi"><button id="games" aria-pressed="true"><svg><use href="#pad"/></svg>Oyunlar</button>
+<button id="favs" aria-pressed="false"><svg><use href="#heart"/></svg>Favorilerim</button></nav>
+<label><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" placeholder="Oyun ara" aria-label="Oyun ara"></label>
+</div></header>
+<main>
+<section id="featured">
+<div class="art"></div>
+<div class="copy">
+<div class="kicker"><svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="m12 0 3.3 8.7 8.7 3.3-8.7 3.3L12 24l-3.3-8.7L0 12l8.7-3.3Z"/></svg>Öne çıkan oyun</div>
+<h1>Pati Evi</h1>
+<p>Kedilerini sahiplen, evini dekore et ve patili dostlarınla yeni yerler keşfet.</p>
+<div class="actions"><a href="./cat/"><svg><use href="#play"/></svg>Hemen oyna</a><button class="like"><svg><use href="#heart"/></svg></button></div>
+</div></section>
+<section aria-labelledby="title" id="library">
+<h2 id="title">Tüm oyunlar</h2>
+<div id="cards"></div><div hidden id="empty"><p></p><button>Tüm oyunları göster</button></div>
+</section></main>
+<footer><span>© Fordarkside</span><a href="#top">Başa dön ↑</a></footer>
+</body></html>
