@@ -32,7 +32,7 @@ function authMessage(e){
 }
 async function connect(method,credentials){
  const attempt=++loginAttempt
- const {id}=await api(method,credentials)
+ const {id}=method==='resume'?{id:await PatiFirebase.current()}:await api(method,credentials)
  if(attempt!==loginAttempt)return
  const r=await api('load',{id})
  if(attempt!==loginAttempt)return
@@ -251,6 +251,9 @@ function account(){
    finally{clearTimeout(unlock);button.disabled=false}
   })
   $('accountActions').firstElementChild.id='googleLogin'
+  if(!playerId)PatiFirebase.current?.().then(id=>{
+   if(id&&$('googleLogin')&&dialog.open)add('Açık oturumla devam et',()=>connect('resume').catch(e=>report(authMessage(e))))
+  })
   add('Giriş yap',()=>login())
   if(!playerId)add('Hesap oluştur',()=>login(true))
 

@@ -1,0 +1,18 @@
+<!doctype html><html lang="tr"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#100e28">
+<title>Yıldız Rotası · fordarkside</title><link rel="icon" href="../mark.svg"><link rel="stylesheet" href="../arcade/style.css"></head>
+<body data-game="orbit">
+<canvas id="screen" aria-label="Yıldız Rotası"></canvas>
+<header id="nav"><a href="../">‹ Oyunlar</a><button id="wallet"></button><button id="account">Hesabım</button></header>
+<main id="home"><div id="title"><small>✦ &nbsp; FORDARKSIDE &nbsp; / &nbsp; 02</small><h1>Yıldız<br><em>Rotası</em></h1></div>
+<section id="launch">
+<div id="route"><button id="prev" aria-label="Önceki parkur">‹</button><div><small id="stage"></small><strong id="track"></strong></div><button id="next" aria-label="Sonraki parkur">›</button></div>
+<p>Gemiyi sürükle, yıldızları topla. Otomatik ateşle meteorları parçala, kalkanla korun.</p>
+<button class="cta" id="start">▶ &nbsp; Uçuşa başla</button>
+<div id="below"><button id="shop">Hangar</button><b id="best"></b></div></section></main>
+<div id="hud" hidden><div><small id="stat"></small><strong id="score"></strong></div><div id="distance"><b id="left"></b><progress max="1" value="0" id="bar"></progress></div><button id="pause" aria-label="Duraklat">Ⅱ</button></div>
+<div id="controls" hidden><button id="l" aria-label="Sol">‹</button><button id="r" aria-label="Sağ">›</button><button id="boost">KALKAN</button></div>
+<div id="toast" role="status" hidden></div>
+<dialog id="panel"><button id="close" aria-label="Kapat">×</button><h2 id="heading"></h2><div id="content"></div></dialog>
+<script src="../cat/build/firebase.js?v=arc2"></script><script src="../arcade/catalog.js"></script><script src="../arcade/profile.js"></script>
+<script src="game.js"></script><script src="../arcade/play.js"></script></body></html>

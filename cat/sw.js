@@ -7,7 +7,7 @@ const files = [
 if(typeof module!=='undefined') module.exports=files
 else {
  const prefix='pati-evi-'+self.registration.scope+'-'
- const version=prefix+(self.release||'gifts-v1')
+ const version=prefix+(self.release||'arc2')
  self.addEventListener('install',event=>event.waitUntil(
    caches.open(version).then(cache=>cache.addAll(files.map(file=>new Request(file,{cache:'reload'}))))
  ))
