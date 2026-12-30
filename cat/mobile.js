@@ -30,6 +30,8 @@ function settingsPage(title,body,back){
 }
 function showGuide(){
  const entries=[
+ ['Lazeri nasıl kullanırım?', 'Lazer düğmesine dokun. Parmağını zeminde basılı tutarak ışığı gezdir. Bıraktığında ışık söner. Kamerayı ve normal kontrolleri geri getirmek için Bitir’e dokun. İlk yakalama Oyna görevini ilerletir.'],
+ ['Bakım ve veteriner nerede?', 'Bakım düğmesine dokun. Seçili kediyi tarayabilir, yıkayabilir ve patilerini temizleyebilirsin. Veteriner sekmesinde ücretsiz oyun içi kontrol yaptırabilirsin.'],
  ['Görevler ve dostluk nasıl ilerler?', 'Üstteki görev panosundan her gün üç görev alırsın. Görevi tamamlayınca altınına dokun. Gün değişince alınmayan ödüller silinir. Toplu bakım görevi bir kez ilerletir. Her kedi beslenince 3, oynayınca 4, sevilince 5, uyutulunca 2 dostluk puanı kazanır. Dostluk arttıkça yavaş göz kırpma ve özel selamlar açılır.'],
  ['Kedimi nasıl yönlendiririm?', 'Tekli modda bir kedi seç ve gideceği yere dokun. Toplu modda bütün kediler komutu uygular. Bir kediyi ayrı hareket ettirmek için sürükle. Tek Kedi modunda yalnızca seçtiğin kediyi görürsün.'],
  ['Kamerayı nasıl kullanırım?', 'Boş bir yerde sürükleyerek etrafına bak. İki parmakla veya fare tekerleğiyle yakınlaş. Yuvarlak ok kamerayı başlangıç açısına döndürür.'],
@@ -66,6 +68,8 @@ function showPreferences({account,transfer,notifications,updateGameFiles,enabled
   return b
  }
  group('Oyun')
+ settingsArt.audio='<path fill="#8ad2c6" d="M6 23H17L33 10V54L17 41H6Z"/><path d="M41 22q11 10 0 20m8-28q19 18 0 36"/>'
+ row('audio','Kedi sesleri',catSound.settings,catSound.volume?'%'+Math.round(catSound.volume*100):'Kapalı')
  if(renderer){
   settingsArt.visual='<circle cx="32" cy="32" r="15" fill="#ffcf58"/><path d="M32 3v8m0 42v8M3 32h8m42 0h8M12 12l5 5m30 30 5 5M12 52l5-5m30-30 5-5"/>'
   settingsArt.photo='<path fill="#94d5bd" d="M5 21Q5 16 12 16H21L25 10H39L43 16H52Q59 16 59 22V48Q59 54 52 54H12Q5 54 5 48Z"/><circle cx="32" cy="34" r="13" fill="#fff8ce"/><circle cx="32" cy="34" r="7" fill="#90c9ee"/>'

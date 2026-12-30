@@ -194,6 +194,7 @@ function cleanRecord(g){
     !Array.isArray(g.decor)||g.decor.length>furniture.length)throw Error()
  if(g.daily!==undefined&&!journal.safe(g.daily))throw Error()
  for(const p of g.pets){
+  if(p.care!==undefined&&!care.valid(p.care))throw Error()
   if(p.bond!==undefined&&(!Number.isInteger(p.bond)||!value(p.bond,200)))throw Error()
   if(!index(p.i,breeds.length)||!index(p.trait,traits.length)||!value(p.xp,1e12)||
      !value(p.born,1e14)||!value(p.time,1e14)||!product(p.acc)||

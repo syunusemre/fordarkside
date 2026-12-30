@@ -268,3 +268,51 @@ body:not(.photoMode) #photoTop{display:none}
  #coins{padding-inline:4px;font-size:12px}
  #coins svg{width:19px}
 }
+
+#careDock{position:absolute;left:var(--l,var(--gap));bottom:calc(var(--b,var(--gap)) + 132px);display:grid;gap:12px}
+#careDock button{min-height:52px;padding:4px 10px 8px;gap:6px;font-size:14px}
+#careDock button[hidden],#laserPad[hidden]{display:none}
+#careDock svg{width:30px}
+#patient,#service button,#clinicTabs{display:flex;align-items:center;gap:12px}
+#patient{background:linear-gradient(120deg,#ffe7ad,#ffd7bd);border:1px solid #eba579;border-radius:19px;text-align:left;padding:11px 15px;overflow-wrap:anywhere}
+#patient svg{width:74px;flex:none}
+#patient strong{font-size:19px}
+#patient small{display:block;margin-top:4px}
+#clinicTabs{margin:16px 0;padding:4px;gap:4px;background:#f5dfc6;border-radius:24px}
+#clinicTabs button{flex:1;min-height:44px;background:transparent;border:0;box-shadow:none;font-size:15px}
+#clinicTabs button[aria-pressed=true]{background:#fffdf5;box-shadow:0 2px 4px #984b3244}
+#service button,#soundBox button{background:#fffdf6;border:1px solid #e1b78c;box-shadow:0 3px #e7c6a3;border-radius:17px;padding:13px;width:100%;margin:11px auto;min-height:48px;font-size:15px}
+#service button>div{text-align:left;flex:1}
+#service button svg{width:39px}
+#service button b{font-size:24px}
+#service progress,#groomBox progress{display:block;width:100%;height:12px;margin:6px auto;accent-color:#34987c}
+#careNote,#groomBox p{color:#78513c;font-size:14px;margin:18px 0 5px}
+#clinic,#report{background:#fffdf5;border:1px solid #f1caab;border-radius:18px;padding:14px}
+#clinic svg{width:64px;display:block;margin:auto}
+#report div{display:flex;justify-content:space-between;border-top:1px solid #f4daca;padding:7px 3px}
+#report b{color:#237259}
+#report strong{display:block;margin-bottom:10px}
+#service #treat,#service #examine{background:#a1e2c4;box-shadow:0 3px #68b38e;border-color:#5caf86}
+#groomTarget{position:relative;touch-action:none;overflow:hidden;width:100%;min-height:155px;height:min(34dvh,300px);border:1px solid #ebbd93;background:radial-gradient(#fffdf0,#ffdfa8);margin:14px auto;cursor:grab}
+#panel #groomTarget:hover,#panel #groomTarget:active{transform:none}
+#groomTarget>svg{width:86%;height:90%;pointer-events:none}
+#groomTarget span{position:absolute;left:80%;top:65%;width:57px;transform:translate(-50%,-50%) rotate(20deg);pointer-events:none;filter:drop-shadow(0 3px 2px #36150e44)}
+#soundBox label{display:flex;justify-content:space-between}
+#panel #catVolume{width:100%;padding:0;min-height:42px;accent-color:#d3643a}
+.laserMode main>:not(#world),.laserMode #world>:not(canvas){display:none!important}
+#laserPad{position:fixed;inset:0;z-index:50000;touch-action:none;user-select:none;-webkit-touch-callout:none;cursor:crosshair}
+#laserHead,#laserTip{position:absolute;display:flex;align-items:center;justify-content:center;gap:14px;pointer-events:none;left:50%;transform:translateX(-50%);width:max-content;max-width:93%;background:#fff8e9ef;border:2px solid #ac633f;border-radius:32px;box-shadow:0 4px #8740244d;padding:5px 6px 5px 18px;font-size:15px;text-align:center}
+#laserHead{top:max(12px,env(safe-area-inset-top))}
+#laserHead strong:before{content:'●';margin-right:6px;color:#ff1847}
+#laserExit{pointer-events:auto;font-size:15px;background:#ffab78;padding:5px 16px 8px;min-height:44px;cursor:pointer}
+#laserTip{bottom:max(14px,env(safe-area-inset-bottom));padding:10px 16px;font-size:14px}
+@media(orientation:portrait) and (max-width:850px),(orientation:portrait) and (pointer:coarse){
+ #careDock{bottom:calc(var(--b) + 206px + min(17.7vw,88px));gap:9px}
+ #careDock button{flex-direction:column;min-height:54px;padding:3px 7px 6px;font-size:11px;gap:1px;border-radius:17px;width:54px}
+ #careDock svg{width:26px}
+}
+@media(orientation:landscape) and (max-height:610px){
+ #careDock{left:calc(var(--l,10px) + 109px);bottom:calc(var(--b,10px) + 74px);gap:7px}
+ #careDock button{font-size:12px;min-height:44px;gap:3px;padding:3px 6px 6px}
+ #careDock svg{width:23px}
+}

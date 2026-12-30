@@ -170,7 +170,8 @@ function animateCat(c,dt,action){
  updateRest(c)
  const inGame=game?.team.includes(c),playing=inGame&&game.ready
  const phase=doing==='sleep'?2:data.motion?clock*1.8+c.p.i*3.39:2
- let facing=-c.x*.09+Math.sin(phase*.47)*.21
+ const tracking=laser.tracking(c)
+ let facing=tracking?c.angle:-c.x*.09+Math.sin(phase*.47)*.21
  let lift=0,tilt=0,moving=false
  if(!c.stair&&!c.ride&&!c.groom&&!c.stretch&&c!==chase?.leader&&c!==chase?.follower&&!c.goal&&!c.jump&&!inGame&&!doing&&clock>c.wait&&data.motion&&studio.prefs.freedom!==0&&!dialog.open){
  if(!c.on&&Math.random()<.28&&!visibleCats().some(o=>o.on||o.goal?.seat)){
@@ -190,8 +191,8 @@ function animateCat(c,dt,action){
  const g=waypoint(c),d=dist(c,g)
  facing=Math.atan2(g.x-c.x,g.z-c.z)
  const turn=Math.atan2(Math.sin(facing-c.angle),Math.cos(facing-c.angle))
- c.speed+=(Math.min((c===chase?.leader||c===chase?.follower?4.6:(d>6?5.75:[3.1,2.7,2.21,2.42][c.p.trait]))*Math.sqrt(scale),d*5)-c.speed)*Math.min(1,dt*6)
- const step=data.motion?Math.min(d,c.speed*dt*clamp(1.3-Math.abs(turn)*.55,.08,1)):d
+ c.speed+=(Math.min((tracking||c===chase?.leader||c===chase?.follower?4.6:(d>6?5.75:[3.1,2.7,2.21,2.42][c.p.trait]))*Math.sqrt(scale),d*5)-c.speed)*Math.min(1,dt*6)
+ const step=data.motion||tracking?Math.min(d,c.speed*dt*clamp(1.3-Math.abs(turn)*.55,.08,1)):d
  if(d>.001){c.x+=(g.x-c.x)*step/d;c.z+=(g.z-c.z)*step/d}
  c.step+=step*5.45/scale;moving=true
  if(d-step<.049&&g===c.goal){
@@ -220,7 +221,7 @@ function animateCat(c,dt,action){
  if(doing==="sleep"&&!c.jump&&!c.goal)facing=c.snuggle?c.snuggle.side*.115:c.on?-.28:-.35
  if(c.groom&&!c.goal)facing=c.groom.side*.46
  c.angle+=Math.atan2(Math.sin(facing-c.angle),Math.cos(facing-c.angle))*Math.min(1,dt*7.6)
- const paw=playing?Math.max(0,Math.cos((clock-game.ready)*3.5-Math.atan2(c.z-game.center.z,c.x-game.center.x)))**3:0
+ const paw=tracking&&c.pounce>clock?Math.sin((c.pounce-clock)/.44*Math.PI):playing?Math.max(0,Math.cos((clock-game.ready)*3.5-Math.atan2(c.z-game.center.z,c.x-game.center.x)))**3:0
  rideFrame(c)
  const stride=c.ride?Number(["run","catch"].includes(c.ride.spot.action)||c.ride.spot.action==="slide"&&clock-c.ride.start<2.3):moving?Math.min(1,c.speed/(1.4*Math.sqrt(scale))):0
  const rest=doing==='sleep'&&!c.jump&&!c.goal
@@ -231,10 +232,10 @@ function animateCat(c,dt,action){
  c.root.position.set(c.x,c.jump?c.y:surface,c.z)
  c.pivot.rotation.y=c.angle
  c.pivot.rotation.x=c.ride?.spot.action==="swing"?c.ride.spot.arm.rotation.x:c.ride?.spot.action==="slide"?.64*Math.sin(Math.PI*clamp((c.x-c.ride.spot.node.position.x+.35)/3.95,0,1)):0
- poseCat(c,dt,{rest,stride,phase,lift,tilt,scratching,paw,playing,doing,moving})
+ poseCat(c,dt,{rest,stride,phase,lift,tilt,scratching,paw,playing:playing||(tracking&&!moving),doing,moving})
  companionPose(c)
  dress(c);lifeFrame(c)
- c.ring.visible=!studio.photo&&!c.ride&&(selected||multi&&!c.snuggle)
+ c.ring.visible=!laser.active&&!studio.photo&&!c.ride&&(selected||multi&&!c.snuggle)
  c.ring.position.set(c.x,surface+.018,c.z)
  c.shade.position.set(c.x,surface+.008,c.z)
  if(selected){
@@ -264,8 +265,8 @@ function tick(now){
  if(!c.root.visible){c.ring.visible=c.bowl.visible=false;if(c.warning)c.warning.hidden=true}
  }
  if(game?.team.some(c=>!visible.includes(c)))game=null
- if(!visible.some(c=>c.stair)){companions(visible);social(visible)}
- cameraFrame(dt)
+ if(!laser.active&&!visible.some(c=>c.stair)){companions(visible);social(visible)}
+ if(laser.active)laser.frame(dt);else cameraFrame(dt)
  sleepLabel()
  updateGame()
  ball.scale.setScalar(Math.min(1,scale*1.16))

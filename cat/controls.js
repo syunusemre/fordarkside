@@ -53,6 +53,7 @@ function act(a){
  if(studio.prefs.freedom===2&&!multi&&a===2)jealous(list[0])
  if(a===3&&!waking&&multi)snuggle(list,true)
  if(a===1)playBall(list)
+ if(cared.length&&a!==3)catSound.play(a===2?'purr':'meow',cared[0])
  const affection=journal.record(a,cared)
  render();sleepLabel()
  const msg=waking?'Günaydın!':['Afiyet olsun!','Oyun zamanı!','Mırrr…','Tatlı rüyalar…'][a]

@@ -52,6 +52,7 @@ function legacyAct(a){
  const level=p.xp%100+xp>=100
  p.xp+=xp
  data.money+=xp/2+(level?30:0)
+ if(a!==3)catSound.play(a===2?'purr':'meow',p)
  journal.record(a,[p])
  render()
  busy=true
@@ -81,6 +82,7 @@ $('close').onclick=()=>dialog.close()
 dialog.onclick=e=>{if(e.target===dialog)dialog.close()}
 function select(i){
  if(i!==data.active&&data.place>=8)changePlace(data.returnPlace??1)
+ if(i!==data.active)catSound.play('meow',data.pets.find(p=>p.i===i))
  busy=false;$("cat").className="";data.active=i;dialog.close();render();clearTimeout(timer);greet()
 }
 function list(){
