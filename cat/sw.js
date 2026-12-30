@@ -7,7 +7,7 @@ const files = [
 if(typeof module!=='undefined') module.exports=files
 else {
  const prefix='pati-evi-'+self.registration.scope+'-'
- const version=prefix+(self.release||'firebase-v3')
+ const version=prefix+(self.release||'prefs-v1')
  self.addEventListener('install',event=>event.waitUntil(
    caches.open(version).then(cache=>cache.addAll(files.map(file=>new Request(file,{cache:'reload'}))))
  ))

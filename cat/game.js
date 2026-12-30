@@ -70,6 +70,7 @@ function legacyAct(a){
 Array.from(footer.children).forEach((el,i)=>el.onclick=()=>act(i))
 $('cat').onclick=()=>act(2)
 function openPanel(title,body){
+ panel.classList.remove('prefs')
  $('close').hidden=!pet();panel.innerHTML='<h2>'+title+'</h2>'+body
  if(!dialog.open)dialog.showModal()
  panel.scrollTop=0
@@ -133,11 +134,6 @@ function profile(){
 $('profile').onclick=profile
 $('cats').onclick=list
 $('shop').onclick=$('coins').onclick=shop
-$('settings').onclick=()=>{
- openPanel('Ayarlar','<label><input type="checkbox"> Animasyonlar</label><p>Profilde büyüme aşamasını görebilir ve karakteri değiştirebilirsin. Dekor menüsünden mobilya satın al, ardından yerleşim planında istediğin noktayı seç. Keşfet haritasından bir konuma veya eşyaya dokunarak kedini yönlendir. Evin içindeyken kat değiştirmek için merdiveni, dışarı dönmek için çıkışı seç. Mağazadaki altı kategori birbirinden bağımsızdır. Mama kabı besleme sırasında görünür.</p><p>Tekli modda bir kediye, ardından gitmesini istediğin yere dokun. Toplu modda yere dokununca tüm kediler gider. Her iki modda da bir kediyi sürükleyip bırakabilirsin.</p><p>Koltuğa, tırmalama direğine veya topa dokunarak etkileşim başlat. Toplu modda Uyut ile kediler yan yana uyur. Bir kediyi diğerinin üzerine sürükleyerek karşılıklı temizlik başlatabilirsin. Tek Kedi modunda sadece seçtiğin kedi görünür. Uyuyan kediye Uyan ya da hareket komutu vererek onu uyandırabilirsin.</p><p>Boş alanı sürükleyerek kamerayı döndür. Fare tekerleğiyle veya iki parmakla yakınlaştır. Ortadaki ok kamerayı sıfırlar. Oyna düğmesiyle kedileri birlikte oynat. Besleyerek, oynayarak ve uyutarak ihtiyaçlarını karşıla. Her 100 XP’de seviye atlar ve 30 altın kazanırsın.</p><p>Misafir kaydın bu cihazda kalır. Hesabım’dan giriş yaparak kedilerini cihazlar arasında eşitleyebilirsin.</p>')
- const c=panel.querySelector('input')
- c.checked=data.motion;c.onchange=()=>{data.motion=c.checked;render()}
-}
 render();greet();if(!pet())list()
 setInterval(()=>{if(!busy&&!dialog.open){render();greet()}},60000)
 

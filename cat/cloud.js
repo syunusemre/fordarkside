@@ -8,6 +8,7 @@ const enabled=()=>localStorage[pref]==='yes'
 function report(s){
  status=s
  if($('syncState'))$('syncState').textContent=s
+ if(playerId&&$('prefsStatus'))$('prefsStatus').textContent=s
 }
 function api(name,values={}){
  return PatiFirebase.call(name,values,playerId,rev=>{
@@ -49,7 +50,7 @@ function useSave(id,record){
 function storeMeta(){localStorage[progressKey]=JSON.stringify(progressMeta)}
 function info(g){return g.pets.length+' kedi · '+g.money+' altın · '+locations[g.place||0][0]}
 function showConflict(){
- openPanel('İki farklı kayıt','<p>Her iki cihazda da ilerleme var. Hangisiyle devam etmek istersin? Diğer kaydın bir kopyası bu cihazda saklanır.</p><button id="remote" class="primary"></button><button id="local" class="primary"></button><button class="primary" id="later">Sonra seç</button>')
+ settingsPage('İki farklı kayıt','<p>Her iki cihazda da ilerleme var. Hangisiyle devam etmek istersin? Diğer kaydın bir kopyası bu cihazda saklanır.</p><button id="remote" class="primary"></button><button id="local" class="primary"></button><button class="primary" id="later">Sonra seç</button>',preferences)
  const other=conflict
  $('remote').textContent='Bulut · '+info(other.game)
  $('local').textContent='Bu cihaz · '+info(data)
@@ -109,13 +110,13 @@ async function sync(force=false){
 }
 window.queueCloud=()=>{clearTimeout(syncTimer);syncTimer=setTimeout(()=>sync(),1250)}
 function login(register=false){
- openPanel(register?'Hesap oluştur':'Giriş yap',`<form id="loginForm">
+ settingsPage(register?'Hesap oluştur':'Giriş yap',`<form id="loginForm">
  <p>${register?'Bu cihazdaki oyunun kopyası yeni hesabına kaydedilecek.':'Hesabındaki kayıt açılır. Misafir kaydın bu cihazda kalır.'}</p>
  <label>E-posta<input type="email" autocomplete="username" required maxlength="254"></label>
  <label>Parola<input type="password" minlength="10" maxlength="128" required autocomplete="${register?'new':'current'}-password" placeholder="En az 10 karakter"></label>
  <p id="authNote" role="status"></p>
  <button class="primary">${register?'Hesap oluştur':'Giriş yap'}</button>
- <button class="primary" id="switchAuth" type="button">${register?'Zaten hesabım var':'Yeni hesap oluştur'}</button></form>`)
+ <button class="primary" id="switchAuth" type="button">${register?'Zaten hesabım var':'Yeni hesap oluştur'}</button></form>`,account)
  $('switchAuth').onclick=()=>login(!register)
  const form=$('loginForm')
  if(!register){
@@ -173,7 +174,7 @@ function cleanRecord(g){
  return g
 }
 function transfer(){
- openPanel('Kayıt aktar','<p>Yedek dosyası kedilerini, altınlarını ve eşyalarını içerir. Parolan dosyaya eklenmez.</p><button id="exportGame" class="primary">Yedeği indir</button><p id="importNote"></p>')
+ settingsPage('Kayıt aktar','<p>Yedek dosyası kedilerini, altınlarını ve eşyalarını içerir. Parolan dosyaya eklenmez.</p><button id="exportGame" class="primary">Yedeği indir</button><p id="importNote"></p>',preferences)
  $('exportGame').onclick=()=>{
   const a=document.createElement('a')
   a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}))
@@ -199,7 +200,7 @@ function transfer(){
  }
 }
 function account(){
- openPanel('Hesabım','<p id="mail"></p><p id="syncState" role="status"></p><section id="accountActions"></section>')
+ settingsPage('Hesabım','<p id="mail"></p><p id="syncState" role="status"></p><section id="accountActions"></section>',preferences)
  const add=(label,handler)=>{
   const btn=document.createElement('button');btn.className='primary';btn.textContent=label;btn.onclick=handler;$('accountActions').append(btn)
  }
@@ -265,7 +266,7 @@ function checkFood(){
  }
 }
 function notifications(){
- openPanel('Bildirimler','<p id="notifyInfo"></p><button class="primary" id="toggleNotify"></button><p id="notifyResult" role="status"></p>')
+ settingsPage('Bildirimler','<p id="notifyInfo"></p><button class="primary" id="toggleNotify"></button><p id="notifyResult" role="status"></p>',preferences)
  const info=$('notifyInfo'),btn=$('toggleNotify'),result=$('notifyResult')
  if(!registration||!('Notification' in window)||!registration.showNotification){
   info.textContent='Bildirimler için desteklenen bir tarayıcıda HTTPS veya yerel hesap sunucusunu kullan. iPhone’da oyunu ana ekrandan aç.'
@@ -289,7 +290,7 @@ function notifications(){
  }
 }
 function updateGameFiles(){
- openPanel('Güncellemeler','<p id="versionInfo">Yeni sürüm aranıyor…</p>')
+ settingsPage('Güncellemeler','<p id="versionInfo">Yeni sürüm aranıyor…</p>',preferences)
  const msg=$('versionInfo')
  if(!registration){msg.textContent='Otomatik güncelleme HTTPS veya yerel hesap sunucusunda çalışır.';return}
  if(registration.waiting){
@@ -302,18 +303,8 @@ function updateGameFiles(){
   msg.textContent=registration.installing?'Yeni sürüm indiriliyor.':'Oyun güncel. Güncellemeler otomatik denetlenir.'
  }).catch(()=>msg.textContent='Çevrimdışısın. Bağlanınca tekrar denenecek.')
 }
-const settings=$('settings').onclick
-$('settings').onclick=()=>{
- settings()
- const homeButton=document.createElement("button")
- homeButton.textContent="Tüm oyunlar"
- homeButton.onclick=()=>{save();location.href="../"}
- $("phoneActions").append(homeButton)
- for(const [label,handler] of [[conflict?'Kayıt seç':'Hesabım',account],['Bildirimler',notifications],['Kayıt aktar',transfer],[registration?.waiting?'Yeni sürüm hazır':'Güncellemeler',updateGameFiles]]){
-  const btn=document.createElement('button')
-  btn.textContent=label;btn.onclick=handler;$('phoneActions').append(btn)
- }
-}
+function preferences(){showPreferences({account,transfer,notifications,updateGameFiles,enabled,registration,conflict,expired,status,portal:true})}
+$('settings').onclick=preferences
 if('serviceWorker' in navigator&&window.isSecureContext&&location.protocol!=='file:'){
  navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>{
   registration=reg
