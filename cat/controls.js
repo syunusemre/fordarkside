@@ -47,7 +47,7 @@ function act(a){
  p.xp+=xp;total+=xp;c.cool=clock+1.4
  }
  }
- if(!multi&&a===2)jealous(list[0])
+ if(studio.prefs.freedom===2&&!multi&&a===2)jealous(list[0])
  if(a===3&&!waking&&multi)snuggle(list,true)
  if(a===1)playBall(list)
  render();sleepLabel()
@@ -69,6 +69,7 @@ function social(list){
  else follower.goal=null
  return
  }
+ if(studio.prefs.freedom!==2)return
  if(!game&&clock>nextNap&&free.length&&!list.some(c=>c.on||c.jump||c.goal?.seat)){
  const c=free.find(o=>o.p.trait===2)||free.at(-1)
  c.nap=true
@@ -91,7 +92,7 @@ function cameraFrame(dt){
  const c=activeCat(),small=W/H<.9
  if(home>=8){houseCamera(c,dt);return}
  const center=solo?new T.Vector3(c.x*.97,1.2+c.y*.55,c.z*.94):multi?groupCenter(small):new T.Vector3(c.x,c.y+scale*1.05,c.z)
- center.y+=stairHeight(c)+(c.rideHeight||0)*.55;focus.lerp(center,1-Math.exp(-dt*5))
+ center.y+=stairHeight(c)+(c.rideHeight||0)*.55;focus.lerp(center,1-Math.exp(-dt*studio.follow))
  const angle=clamp((small?.58:.437)+pitch,.23,1.24)
  const r=(small?13.1:12.1)/(zoom*(solo?(small?.86:.84):1))
  camera.position.set(Math.sin(yaw)*Math.cos(angle)*r,Math.sin(angle)*r,Math.cos(yaw)*Math.cos(angle)*r).add(focus)
@@ -110,7 +111,7 @@ function pointer(){
  world.onpointerdown=e=>{
  world.setPointerCapture(e.pointerId);points.set(e.pointerId,e)
  if(points.size>1){spread=distance();drag=null;return}
- drag={...pick(e),x:e.clientX,y:e.clientY,az:yaw,el:pitch}
+ drag={...(studio.photo?{}:pick(e)),x:e.clientX,y:e.clientY,az:yaw,el:pitch}
  }
  world.onpointercancel=e=>{points.delete(e.pointerId);drag=null}
  world.onpointermove=e=>{
@@ -122,10 +123,10 @@ function pointer(){
  const dx=e.clientX-drag.x,dy=e.clientY-drag.y
  if(Math.hypot(dx,dy)>6||drag.orbit){
  drag.orbit=true
- yaw=clamp(drag.az-dx*.006,-1.24,1.24)
- pitch=clamp(drag.el+dy*.005,-.2,.65)
+ yaw=clamp(drag.az-dx*.006*studio.speed,-1.24,1.24)
+ pitch=clamp(drag.el+dy*.005*studio.speed,-.2,.65)
  }
- }else if(!drag&&e.pointerType==='mouse'){
+ }else if(!studio.photo&&!drag&&e.pointerType==='mouse'){
  const hit=pick(e)
  world.style.cursor=hit.cat||hit.type==='floor'?'grab':'pointer'
  world.title=hit.cat?.p.name||hit.type?.name||({sofa:'Koltuğa çık',post:'Tırmala',ball:'Topla oyna',floor:'Dokunarak yürüt, sürükleyerek kamerayı döndür'})[hit.type]
@@ -134,7 +135,7 @@ function pointer(){
  world.onpointerup=e=>{
  points.delete(e.pointerId)
  const d=drag;drag=null
- if(!d||d.orbit||activeCat().stair)return
+ if(studio.photo||!d||d.orbit||activeCat().stair)return
  const moved=Math.hypot(d.x-e.clientX,d.y-e.clientY)>9
  if(d.cat&&!moved){
  if(d.cat!==activeCat())select(d.cat.p.i)

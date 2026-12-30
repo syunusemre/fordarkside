@@ -27,15 +27,6 @@ function surface(m,kind){
 }
 function finishMaterials(){
  const night=home===5
- for(const light of scene3.children){
- if(light.isHemisphereLight){
- light.intensity=night?1.14:1.62
- light.color.set(night?'#a9baff':home===4?'#d3eaff':'#fffaf4')
- }else if(light.isDirectionalLight){
- light.color.set(night?(light.castShadow?'#ffcfad':'#a694ff'):light.castShadow?'#fff1db':'#fff6df')
- light.intensity=night?1.49:light.castShadow?2.14:1.48
- }
- }
  room.traverse(m=>{
  if(!m.isMesh||!m.material.isMeshStandardMaterial)return
  if(m.parent===sofa||m.parent?.parent===sofa)surface(m,'cloth')

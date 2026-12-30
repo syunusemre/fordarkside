@@ -67,7 +67,7 @@ function companions(list){
  if(grooming.begin&&clock-grooming.begin>7.6)endGroom()
  return
  }
- if(solo||!data.motion||dialog.open||game||chase)return
+ if(studio.prefs.freedom!==2||solo||!data.motion||dialog.open||game||chase)return
  const free=list.filter(c=>!c.ride&&!c.stair&&!c.goal?.destination&&!c.jump&&!c.on&&!c.goal?.seat&&!c.snuggle&&!c.stretch&&!state(c)&&(c.manual||0)<clock)
  if(free.length<2)return
  if(clock>nextCuddle)snuggle(free.slice(-2),false)

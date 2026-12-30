@@ -201,3 +201,21 @@ dialog:has(.prefs) #close,#panel #prefsBack{width:40px;height:40px;min-height:40
  .profileText strong{font-size:16px}
  .profileText small{margin-top:1px}
 }
+
+#studio{text-align:left}
+#studio section{padding:12px 0 6px;border-top:1px solid #efd4b7}
+#studio h3{font-size:16px;margin:0 0 9px}
+#studio section div{display:grid;gap:8px}
+#studio button{min-height:44px;padding:7px 2px;font-size:14px;border:1px solid #e6ba92;background:#fffdf6;box-shadow:0 2px #e9bd91;border-radius:14px}
+#studio button[aria-pressed=true],#shutter{background:#ffb079;border-color:#be673e;box-shadow:0 3px #b66341}
+#studio p{font:400 13px/1.4 system-ui;color:#794b3a;margin:9px 0 5px}
+.photoMode main>:not(#world),.photoMode #world>:not(canvas){display:none!important}
+#photoBar:not([hidden]){position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:8px;width:max-content;max-width:98vw;border-radius:32px;background:#47221c80;padding:9px 10px 13px;z-index:30000}
+#photoBar button{min-height:46px;padding:8px 13px;font-size:14px;white-space:nowrap}
+#photoBar #shutter{min-height:52px;font-size:16px}
+@media(max-width:360px){#photoBar button{padding:7px 8px}}
+
+body:not(.photoMode) #photoTop{display:none}
+#photoTop{position:fixed;z-index:30000;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:8px}
+#photoTop button{min-height:46px;min-width:46px;font-size:20px}
+#photoTop #lightCycle{font-size:14px;min-width:140px}

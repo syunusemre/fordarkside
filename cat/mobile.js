@@ -65,6 +65,13 @@ function showPreferences({account,transfer,notifications,updateGameFiles,enabled
   return b
  }
  group('Oyun')
+ if(renderer){
+  settingsArt.visual='<circle cx="32" cy="32" r="15" fill="#ffcf58"/><path d="M32 3v8m0 42v8M3 32h8m42 0h8M12 12l5 5m30 30 5 5M12 52l5-5m30-30 5-5"/>'
+  settingsArt.photo='<path fill="#94d5bd" d="M5 21Q5 16 12 16H21L25 10H39L43 16H52Q59 16 59 22V48Q59 54 52 54H12Q5 54 5 48Z"/><circle cx="32" cy="34" r="13" fill="#fff8ce"/><circle cx="32" cy="34" r="7" fill="#90c9ee"/>'
+  row('games','Oynanış',()=>studio.settings(true)).id='pref-gameplay'
+  row('visual','Görüntü ve kamera',()=>studio.settings(),studio.quality[studio.prefs.quality])
+  if(pet())row('photo','Fotoğraf modu',studio.enter)
+ }
  const toggle=row('motion','Animasyonlar',()=>{
   data.motion=!data.motion
   toggle.setAttribute('aria-checked',data.motion)

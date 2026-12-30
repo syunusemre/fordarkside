@@ -88,6 +88,7 @@ function poseCat(c,dt,a){
  const look=kind===4?.52*Math.sin(t*1.24):.16*Math.sin(t*.86)
  head.rotation.set(mix(-.22+(doing==='eat'?.56+.24*Math.sin(clock*10):playing?.48:.062*Math.sin(phase)),kind>=3?-.16+.06*Math.sin(t):curled?.27:.21),mix(.12*Math.sin(phase*.65)+.086*Math.sin(phase*.33),kind>=3?look:curled?1.02:kind===2?-.46:.05),mix(doing==='love'?.24:.046*Math.cos(phase),curled?-.36:kind===2?.3:.06*Math.sin(t)))
  for(const eye of c.eyes){
+ eye.pupil.scale.x+=(studio.pupilWidth-eye.pupil.scale.x)*Math.min(1,dt*4)
  if(!eye.lid){
  const arc=new T.CatmullRomCurve3([[-.134,.016,.05],[0,-.039,.067],[.134,.016,.05]].map(a=>new T.Vector3(...a)))
  eye.lid=new T.Mesh(new T.TubeGeometry(arc,16,.015,7,false),material('#392326'))

@@ -11,7 +11,7 @@ function mode(all,alone=false){
  multi=all
  $('one').setAttribute('aria-pressed',!all&&!alone)
  $('multi').setAttribute('aria-pressed',all)
- tip(solo?'Yalnızca seçtiğin kedi görünür. Kedilerim menüsünden değiştirebilirsin.':all?'Yere dokun, hepsi gitsin. Tek bir kediyi de sürükleyebilirsin.':'Kedini seç, sonra yere veya bir eşyaya dokun.')
+ if(studio.prefs.hints)tip(solo?'Yalnızca seçtiğin kedi görünür. Kedilerim menüsünden değiştirebilirsin.':all?'Yere dokun, hepsi gitsin. Tek bir kediyi de sürükleyebilirsin.':'Kedini seç, sonra yere veya bir eşyaya dokun.')
 }
 $('solo').onclick=()=>mode(false,true)
 $('one').onclick=()=>mode(false)
@@ -35,7 +35,7 @@ const mobileDevice=matchMedia("(pointer:coarse), (max-width: 760px)")
 function sizeView(){
  W=world.clientWidth;H=world.clientHeight
  const aspect=W/H
- renderer.setPixelRatio(Math.min(devicePixelRatio,mobileDevice.matches?1.32:1.65));renderer.setSize(W,H)
+ renderer.setPixelRatio(studio.ratio());renderer.setSize(W,H)
  camera.fov=aspect<.9?49:39;camera.aspect=aspect
  camera.position.set(0,aspect<.9?8.6:6.25,11)
  camera.lookAt(0,aspect<.9?1.48:1.17,0);camera.updateProjectionMatrix();camera.updateMatrixWorld()
@@ -172,7 +172,7 @@ function animateCat(c,dt,action){
  const phase=doing==='sleep'?2:data.motion?clock*1.8+c.p.i*3.39:2
  let facing=-c.x*.09+Math.sin(phase*.47)*.21
  let lift=0,tilt=0,moving=false
- if(!c.stair&&!c.ride&&!c.groom&&!c.stretch&&c!==chase?.leader&&c!==chase?.follower&&!c.goal&&!c.jump&&!inGame&&!doing&&clock>c.wait&&data.motion){
+ if(!c.stair&&!c.ride&&!c.groom&&!c.stretch&&c!==chase?.leader&&c!==chase?.follower&&!c.goal&&!c.jump&&!inGame&&!doing&&clock>c.wait&&data.motion&&studio.prefs.freedom!==0&&!dialog.open){
  if(!c.on&&Math.random()<.28&&!visibleCats().some(o=>o.on||o.goal?.seat)){
  c.nap=true;travel(c,{x:seat.x,z:seat.z+1.3*seat.k+.71*scale,seat:true},8)
  }else roam(c)
@@ -234,7 +234,7 @@ function animateCat(c,dt,action){
  poseCat(c,dt,{rest,stride,phase,lift,tilt,scratching,paw,playing,doing,moving})
  companionPose(c)
  dress(c);lifeFrame(c)
- c.ring.visible=!c.ride&&(selected||multi&&!c.snuggle)
+ c.ring.visible=!studio.photo&&!c.ride&&(selected||multi&&!c.snuggle)
  c.ring.position.set(c.x,surface+.018,c.z)
  c.shade.position.set(c.x,surface+.008,c.z)
  if(selected){
@@ -245,9 +245,14 @@ function animateCat(c,dt,action){
 }
 function tick(now){
  requestAnimationFrame(tick)
- if(document.hidden||now-last<(mobileDevice.matches?30:16))return
+ if(document.hidden||now-last<studio.interval)return
  const dt=Math.min(.22,(now-last)/1000)
- last=now;clock+=dt
+ last=now
+ if(studio.frozen&&activeCat()){
+  if(W!==world.clientWidth||H!==world.clientHeight)sizeView()
+  cameraFrame(dt);renderer.render(scene3,camera);return
+ }
+ clock+=dt
  if(!data.pets.length){if(cats3.length){removeDeparted();renderer.clear()}return}
  if(W!==world.clientWidth||H!==world.clientHeight)sizeView()
  if(home!==data.place||cats3.length!==data.pets.length){
@@ -284,7 +289,7 @@ if(renderer){
  rim.position.set(2,4,-6);scene3.add(rim)
  marker=hoop(scene3,'#ffffff',0,0,0,.21,.16)
  ballShadow=shadow(scene3,0,0,0,.53,.42)
- mode(false);pointer();sitControl()
+ studio.init();mode(studio.prefs.startMode===1,studio.prefs.startMode===2);pointer();sitControl()
  requestAnimationFrame(tick)
 }else{
  $('explore').hidden=true;$('cameraTools').hidden=true; $('mode').hidden=true

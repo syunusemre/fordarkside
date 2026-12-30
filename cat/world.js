@@ -15,7 +15,7 @@ function changePlace(i){
  salonBack.textContent=data.salonFrom?'← Geri':'← Çıkış'
  salonBack.title=data.salonFrom?locations[data.salonFrom][0]+' konumuna dön':'Mekânları aç'
  data.place=i
- document.querySelector('main').style.backgroundImage='url('+locations[i][1]+'.png)'
+ document.querySelector('main').style.backgroundImage='url('+(i>=8?'home-view':locations[i][1]+(i>=3?'-view':''))+'.png)'
  save()
 }
 changePlace(data.place||0)
@@ -99,7 +99,7 @@ function model(root,i){
  e.scale.set(.92,1,.95);e.rotation.y=s*.37;eyes.push(e)
  oval(e,'#3e251f',0,0,0,.163,.179,.095)
  oval(e,gloss(i===3&&s===1?'#edb235':eye),0,-.006,.017,.146,.159,.1)
- oval(e,gloss(pupil),0,.012,.056,.078,.14,.085)
+ e.pupil=oval(e,gloss(pupil),0,.012,.056,.078,.14,.085)
  oval(e,new T.MeshBasicMaterial({color:0xffffff}),-.042,.076,.134,.033)
  oval(e,'#ffffff',.055,-.046,.131,.014)
  oval(head,white,s*.112,-.153,.491,.173,.138,.126)

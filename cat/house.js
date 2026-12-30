@@ -27,7 +27,7 @@ function houseCamera(c,dt){
  const mid=(up?-1:1)*storey/2+2.65
  const target=new T.Vector3(c.x*(wide?f:.92),mid*(1-f)+(1.42+stairHeight(c))*f,0)
  if(c.stair)target.set(-4.8,mid,0)
- focus.lerp(target,1-Math.exp(-dt*5))
+ focus.lerp(target,1-Math.exp(-dt*studio.follow))
  const angle=clamp(.17+pitch,.08,.44),az=clamp(yaw,-.6,.6)
  const r=(wide?Math.max(25.8,37/aspect):19)/clamp(zoom,.68,1.94)
  camera.position.set(Math.sin(az)*r,Math.sin(angle)*r,Math.cos(az)*r).add(focus)
