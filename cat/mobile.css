@@ -118,3 +118,5 @@ input,select{-webkit-user-select:text}
 }
 
 #mail,#syncState,#authNote{overflow-wrap:anywhere}#loginForm input{width:min(100%,320px);background:#fff;color:#683c28}#loginForm label{display:block;font-weight:700}#loginForm button[type=button],#accountActions button+button{background:#fff0cf}#accountActions button,#loginForm button{width:min(100%,305px);min-height:46px}
+
+#accountActions #googleLogin{background:white;color:#292931;border:1px solid #aca8a2;font:600 16px Arial,sans-serif;box-shadow:0 2px 3px #48251a22}

@@ -23,6 +23,7 @@ function authMessage(e){
  'auth/invalid-email':'E-posta adresini kontrol et.',
  'auth/too-many-requests':'Çok fazla deneme. Biraz bekle.',
  'auth/popup-closed-by-user':'Giriş penceresi kapandı.',
+ 'auth/account-exists-with-different-credential':'Bu e-posta için daha önce kullandığın yöntemle giriş yap.',
  'auth/popup-blocked':'Google giriş penceresine izin ver.',
  'permission-denied':'Bulut kaydına erişim sağlanamadı.',
  'resource-exhausted':'Günlük kayıt kotası doldu. Kaydın cihazda korunuyor.'
@@ -202,6 +203,17 @@ function account(){
  report(status)
  if(!supported){report('Hesap için oyunu fordarkside.me/cat/ üzerinden aç.');return}
  if(!playerId||expired){
+  add('Google ile giriş yap',async ()=>{
+   const buttons=[...$('accountActions').querySelectorAll('button')]
+   buttons.forEach(b=>b.disabled=true)
+   report('Google hesabını seç…')
+   try{await connect('google')}
+   catch(e){
+    report(authMessage(e))
+    buttons.forEach(b=>b.disabled=false)
+   }
+  })
+  $('accountActions').firstElementChild.id='googleLogin'
   add('Giriş yap',()=>login())
   if(!playerId)add('Hesap oluştur',()=>login(true))
 
