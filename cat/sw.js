@@ -1,5 +1,5 @@
 const files = [
- 'index.html','style.css','mobile.css','app.webmanifest','build/three.min.js',
+ 'index.html','style.css','mobile.css','app.webmanifest','build/three.min.js','build/firebase.js',
  'pati-180.png','pati-192.png','pati-512.png',
  ...'storage cloud art collection companions controls decor explore fallback game habitat house landscapes life mobile park play poses wardrobe world'.split(' ').map(n=>n+'.js'),
  ...'room garden beach lake-view snow-view city-view sakura-view holiday-view home-view'.split(' ').map(n=>n+'.png')
@@ -7,7 +7,7 @@ const files = [
 if(typeof module!=='undefined') module.exports=files
 else {
  const prefix='pati-evi-'+self.registration.scope+'-'
- const version=prefix+(self.release||'20261230-1')
+ const version=prefix+(self.release||'firebase-v1')
  self.addEventListener('install',event=>event.waitUntil(
    caches.open(version).then(cache=>cache.addAll(files.map(file=>new Request(file,{cache:'reload'}))))
  ))

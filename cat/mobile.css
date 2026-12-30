@@ -116,3 +116,5 @@ input,select{-webkit-user-select:text}
  nav button{height:44px}
  #stats div{margin:3px 0}
 }
+
+#mail,#syncState,#authNote{overflow-wrap:anywhere}#loginForm input{width:min(100%,320px);background:#fff;color:#683c28}#loginForm label{display:block;font-weight:700}#loginForm button[type=button],#accountActions button+button{background:#fff0cf}#accountActions button,#loginForm button{width:min(100%,305px);min-height:46px}

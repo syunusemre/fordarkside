@@ -1,5 +1,6 @@
 (()=>{
-const supported=false
+const supported=!!window.PatiFirebase && location.protocol!=='file:'
+let remoteRev=0,retry=false
 let syncTimer,pending=false,conflict=null,session=null,registration,expired=false
 let status=playerId?'Bağlantı kontrol ediliyor…':'Misafir kaydı bu cihazda.'
 const pref='pati.notify.'+(playerId||'guest')
@@ -8,10 +9,33 @@ function report(s){
  status=s
  if($('syncState'))$('syncState').textContent=s
 }
-async function api(name,values={}){
- const r=await fetch('./api/'+name,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:playerId,...values}),keepalive:name==='save',signal:AbortSignal.timeout(12000)})
- if(!r.ok)throw Object.assign(new Error(name),{status:r.status})
- return r.json()
+function api(name,values={}){
+ return PatiFirebase.call(name,values,playerId,rev=>{
+  remoteRev=rev
+  if(rev>progressMeta.rev&&!pending&&!document.hidden)sync()
+ })
+}
+function authMessage(e){
+ return ({
+ 'auth/invalid-credential':'E-posta veya parola hatalı.',
+ 'auth/email-already-in-use':'Bu adres kayıtlı olabilir. Giriş yapmayı dene.',
+ 'auth/weak-password':'Daha güçlü bir parola seç.',
+ 'auth/invalid-email':'E-posta adresini kontrol et.',
+ 'auth/too-many-requests':'Çok fazla deneme. Biraz bekle.',
+ 'auth/popup-closed-by-user':'Giriş penceresi kapandı.',
+ 'auth/popup-blocked':'Google giriş penceresine izin ver.',
+ 'permission-denied':'Bulut kaydına erişim sağlanamadı.',
+ 'resource-exhausted':'Günlük kayıt kotası doldu. Kaydın cihazda korunuyor.'
+ })[e.code]||'Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene.'
+}
+async function connect(method,credentials){
+ const {id}=await api(method,credentials)
+ const r=await api('load',{id})
+ const prior=JSON.parse(localStorage['pati.save.'+id]||'null')
+ if(prior?.dirty)return useSave(id,prior)
+ if(r.game)return useSave(id,{game:cleanRecord(r.game),rev:r.rev,dirty:false,updated:r.updated})
+ const guest=playerId?JSON.parse(localStorage.patiV1||'null'):data
+ useSave(id,{game:guest||{pets:[fresh(0,'Tarçın')],active:0,money:120,owned:[0],motion:true,decor:[],place:0},rev:0,dirty:true})
 }
 function useSave(id,record){
  localStorage['pati.save.'+id]=JSON.stringify(record)
@@ -38,15 +62,20 @@ function showConflict(){
 }
 async function sync(force=false){
  if(!supported||!playerId||pending||expired||localStorage['pati.player']!==playerId)return
+ if(!navigator.onLine){retry=true;report('Çevrimdışısın. İlerlemen bu cihazda saklanıyor.');return}
  if(conflict){if(force)showConflict();return}
- pending=true
+ pending=true;retry=false
  try{
   if(!progressMeta.dirty||!session){
    const r=await api('load',{rev:progressMeta.rev})
-   session=r
+   session=r;remoteRev=Math.max(remoteRev,r.rev)
+   if($('mail'))$('mail').textContent=r.email
    if(r.rev!==progressMeta.rev){
     if(!r.game)throw Error()
     const other={game:cleanRecord(r.game),rev:r.rev,updated:r.updated,dirty:false}
+    if(progressMeta.dirty&&progressSignature(other.game)===progressSignature(progressMeta.game)){
+     Object.assign(progressMeta,other);storeMeta();report('Eşitlendi');return
+    }
     if(progressMeta.dirty){
      conflict=other
      report('Kayıtlar farklı. Seçim yapmak için eşitlemeye dokun.')
@@ -70,8 +99,8 @@ async function sync(force=false){
   report(progressMeta.dirty?'Kaydediliyor…':'Eşitlendi · '+new Date(progressMeta.updated).toLocaleString('tr-TR'))
  }catch(e){
   if(e.status===409){session=null;setTimeout(()=>sync(force),100)}
-  else if(e.status===401){expired=true;report('Oturum sona erdi. Tekrar giriş yap.');if($('syncState'))account()}
-  else report('Bağlantı yok. İlerlemen bu cihazda, bağlantı gelince eşitlenecek.')
+  else if(e.status===401||e.code==='unauthenticated'){expired=true;report('Oturum sona erdi. Tekrar giriş yap.');if($('syncState'))account()}
+  else{retry=true;report(e.code==='permission-denied'||e.code==='resource-exhausted'?authMessage(e):'Bağlantı yok. İlerlemen bu cihazda, bağlantı gelince eşitlenecek.')}
  }finally{pending=false}
 }
 window.queueCloud=()=>{clearTimeout(syncTimer);syncTimer=setTimeout(()=>sync(),1250)}
@@ -85,6 +114,21 @@ function login(register=false){
  <button class="primary" id="switchAuth" type="button">${register?'Zaten hesabım var':'Yeni hesap oluştur'}</button></form>`)
  $('switchAuth').onclick=()=>login(!register)
  const form=$('loginForm')
+ if(!register){
+  const reset=document.createElement('button')
+  reset.type='button';reset.className='primary';reset.textContent='Parolamı unuttum'
+  reset.onclick=async()=>{
+   const input=form.querySelector('input')
+   if(!input.reportValidity())return
+   reset.disabled=true
+   try{
+    await api('reset',{email:input.value.trim()})
+    $('authNote').textContent='Adres kayıtlıysa parola yenileme bağlantısı e-postana gelecek.'
+   }catch(e){$('authNote').textContent=authMessage(e)}
+   finally{reset.disabled=false}
+  }
+  form.append(reset)
+ }
  form.onsubmit=async e=>{
   e.preventDefault()
   const note=$('authNote')
@@ -93,14 +137,9 @@ function login(register=false){
   note.textContent='Bağlanıyor…'
   try{
    const [email,password]=form.querySelectorAll('input')
-   const {id}=await api(register?'register':'login',{email:email.value,password:password.value})
-   const r=await api('load',{id})
-   const prior=JSON.parse(localStorage['pati.save.'+id]||'null')
-   if(prior?.dirty)return useSave(id,prior)
-   if(r.game)return useSave(id,{game:cleanRecord(r.game),rev:r.rev,dirty:false,updated:r.updated})
-   useSave(id,{game:playerId?JSON.parse(localStorage.patiV1||'null')||data:data,rev:0,dirty:true})
+   await connect(register?'register':'login',{email:email.value.trim(),password:password.value})
   }catch(e){
-   note.textContent=({401:'E-posta veya parola hatalı.',409:'Bu adresle hesap açılamadı. Giriş yapmayı dene.',429:'Çok fazla deneme. Biraz bekle.'})[e.status]||'Hesap sunucusuna ulaşılamadı.'
+   note.textContent=authMessage(e)
    controls.forEach(b=>b.disabled=false)
   }
  }
@@ -161,10 +200,12 @@ function account(){
   const btn=document.createElement('button');btn.className='primary';btn.textContent=label;btn.onclick=handler;$('accountActions').append(btn)
  }
  report(status)
- if(!supported){report('Bu sürümde oyun bu cihazda saklanır. Hesap sunucusu henüz bağlı değil. İlerlemeni taşımak için Ayarlar → Kayıt aktar seçeneğini kullan.');return}
+ if(!supported){report('Hesap için oyunu fordarkside.me/cat/ üzerinden aç.');return}
  if(!playerId||expired){
   add('Giriş yap',()=>login())
   if(!playerId)add('Hesap oluştur',()=>login(true))
+
+
  }
  if(playerId){
   $('mail').textContent=session?.email||'Pati Evi hesabı'
@@ -194,7 +235,7 @@ async function localNotice(body,tag){
 window.patiWake=p=>{
  if(!enabled())return
  localNotice(p.name+' uyandı!','wake-'+p.i)
- if(playerId&&session?.pushKey)api('wake',{cat:p.i}).catch(()=>{})
+
 }
 function checkFood(){
  if(!enabled())return
@@ -204,7 +245,7 @@ function checkFood(){
   if(!hungry)localStorage.removeItem(key)
   else if(!localStorage[key]){
    localStorage[key]='1'
-   if(!session?.subscribed)localNotice(p.name+' acıktı. Mama zamanı!','food-'+p.i)
+   localNotice(p.name+' acıktı. Mama zamanı!','food-'+p.i)
   }
  }
 }
@@ -215,25 +256,15 @@ function notifications(){
   info.textContent='Bildirimler için desteklenen bir tarayıcıda HTTPS veya yerel hesap sunucusunu kullan. iPhone’da oyunu ana ekrandan aç.'
   btn.remove();return
  }
- const remote=session?.pushKey&&registration.pushManager
- info.textContent=remote?'Acıkma uyarıları oyun kapalıyken de gelebilir. Uyanma bildirimi bir kedi oyunda uyandığında gönderilir.':'Oyun açıkken acıkma ve uyanma uyarıları alabilirsin. Kapalıyken bildirim için hesap ve bildirim sunucusu gerekir.'
+ info.textContent='Oyun açıkken acıkma ve uyanma uyarıları alabilirsin.'
  btn.textContent=enabled()?'Bildirimleri kapat':'Bildirimleri aç'
  btn.onclick=async()=>{
   btn.disabled=true
   try{
    if(enabled()){
-    if(session?.subscribed)await api('subscribe',{subscription:null})
-    const sub=await registration.pushManager?.getSubscription()
-    if(sub)await sub.unsubscribe()
-    if(session)session.subscribed=false
     localStorage.removeItem(pref)
    }else{
     if(await Notification.requestPermission()!=='granted'){result.textContent='Tarayıcı ayarlarında bildirim iznini aç.';return}
-    if(remote){
-     const subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:session.pushKey})
-     await api('subscribe',{subscription})
-     session.subscribed=true
-    }
     localStorage[pref]='yes'
     localNotice('Acıkma ve uyanma uyarıları açık.','ready')
    }
@@ -287,8 +318,8 @@ window.addEventListener('online',()=>{sync();registration?.update().catch(()=>{}
 window.addEventListener('storage',e=>{
  if(e.key==='pati.player'&&localStorage.getItem(e.key)!==(playerId||null))location.reload()
 })
-document.addEventListener('visibilitychange',()=>{if(!document.hidden||progressMeta.dirty)sync()})
-setInterval(()=>{if(!document.hidden)sync();checkFood()},15000)
+document.addEventListener('visibilitychange',()=>{if(progressMeta.dirty||(!document.hidden&&(retry||remoteRev>progressMeta.rev)))sync()})
+setInterval(()=>{if(!document.hidden&&(retry||remoteRev>progressMeta.rev||progressMeta.dirty))sync();checkFood()},30000)
 sync()
 })()
 
