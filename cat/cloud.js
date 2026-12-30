@@ -1,6 +1,6 @@
 (()=>{
 const supported=!!window.PatiFirebase && location.protocol!=='file:'
-let remoteRev=0,retry=false
+let remoteRev=0,retry=false,loginAttempt=0
 let syncTimer,pending=false,conflict=null,session=null,registration,expired=false
 let status=playerId?'Bağlantı kontrol ediliyor…':'Misafir kaydı bu cihazda.'
 const pref='pati.notify.'+(playerId||'guest')
@@ -30,8 +30,11 @@ function authMessage(e){
  })[e.code]||'Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene.'
 }
 async function connect(method,credentials){
+ const attempt=++loginAttempt
  const {id}=await api(method,credentials)
+ if(attempt!==loginAttempt)return
  const r=await api('load',{id})
+ if(attempt!==loginAttempt)return
  const prior=JSON.parse(localStorage['pati.save.'+id]||'null')
  if(prior?.dirty)return useSave(id,prior)
  if(r.game)return useSave(id,{game:cleanRecord(r.game),rev:r.rev,dirty:false,updated:r.updated})
@@ -203,15 +206,15 @@ function account(){
  report(status)
  if(!supported){report('Hesap için oyunu fordarkside.me/cat/ üzerinden aç.');return}
  if(!playerId||expired){
-  add('Google ile giriş yap',async ()=>{
-   const buttons=[...$('accountActions').querySelectorAll('button')]
-   buttons.forEach(b=>b.disabled=true)
-   report('Google hesabını seç…')
+  add('Google ile giriş yap',async event=>{
+   const button=event.currentTarget
+   const attempt=loginAttempt+1
+   button.disabled=true
+   const unlock=setTimeout(()=>{button.disabled=false},1200)
+   report('Google hesabını seç. Pencere kapandıysa tekrar deneyebilirsin.')
    try{await connect('google')}
-   catch(e){
-    report(authMessage(e))
-    buttons.forEach(b=>b.disabled=false)
-   }
+   catch(e){if(attempt===loginAttempt)report(authMessage(e))}
+   finally{clearTimeout(unlock);button.disabled=false}
   })
   $('accountActions').firstElementChild.id='googleLogin'
   add('Giriş yap',()=>login())
