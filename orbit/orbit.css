@@ -1,0 +1,259 @@
+/* Orbit-specific enhancements layered on top of ../arcade/style.css */
+#sound, #board {
+ min-width: 46px;
+ padding: 0 13px;
+}
+#board {
+ gap: 6px;
+}
+#hud-left {
+ display: flex;
+ flex-direction: column;
+ gap: 2px;
+ min-width: 96px;
+}
+#hud-top-row {
+ display: flex;
+ align-items: center;
+ gap: 8px;
+}
+#combo {
+ display: inline-flex;
+ align-items: center;
+ justify-content: center;
+ padding: 2px 8px;
+ border-radius: 999px;
+ font-size: 12px;
+ font-weight: 900;
+ letter-spacing: .5px;
+ background: linear-gradient(135deg, #ffcf44, #ff6d4d);
+ color: #1a0c2c;
+ box-shadow: 0 0 14px #ffad4488;
+ transition: transform .12s ease;
+}
+#combo.pop {
+ transform: scale(1.22);
+}
+#buffs {
+ position: fixed;
+ top: calc(max(14px, env(safe-area-inset-top)) + 68px);
+ left: max(var(--edge), env(safe-area-inset-left));
+ display: flex;
+ gap: 8px;
+ flex-wrap: wrap;
+ pointer-events: none;
+ z-index: 4;
+}
+.buff-pill {
+ display: inline-flex;
+ align-items: center;
+ gap: 6px;
+ padding: 5px 11px;
+ border-radius: 999px;
+ font-size: 12px;
+ font-weight: 800;
+ background: #120f30d8;
+ border: 1px solid var(--buff-col, #72efff);
+ color: #fff;
+ box-shadow: 0 0 14px #0006;
+ backdrop-filter: blur(8px);
+}
+.buff-pill b {
+ color: var(--buff-col, #72efff);
+}
+#distance.boss-mode {
+ border-color: #ff5575cc;
+ box-shadow: 0 0 22px #ff336655;
+}
+#distance.boss-mode progress {
+ accent-color: #ff4d73;
+}
+#distance.boss-mode #left {
+ color: #ff8aa4;
+}
+
+/* Modal tabs & cards (Hangar + Leaderboard) */
+.tabs {
+ display: flex;
+ gap: 8px;
+ margin-bottom: 14px;
+}
+.tabs button {
+ flex: 1;
+ min-height: 40px;
+ font-size: 14px;
+ border-radius: 13px;
+ opacity: .72;
+}
+.tabs button.active {
+ opacity: 1;
+ background: var(--pop);
+ color: #120e28;
+ border-color: var(--pop);
+}
+.upg-card {
+ display: flex;
+ align-items: center;
+ justify-content: space-between;
+ gap: 10px;
+ padding: 11px 13px;
+ margin: 7px 0;
+ border-radius: 16px;
+ background: #151234d9;
+ border: 1px solid #ffffff24;
+}
+.upg-info {
+ text-align: left;
+ flex: 1;
+ min-width: 0;
+}
+.upg-info strong {
+ font-size: 15px;
+ display: block;
+}
+.upg-info span {
+ font-size: 12px;
+ color: #c7c2ea;
+ display: block;
+ margin-top: 2px;
+}
+.upg-pips {
+ display: flex;
+ gap: 4px;
+ margin-top: 6px;
+}
+.upg-pips i {
+ width: 18px;
+ height: 5px;
+ border-radius: 4px;
+ background: #ffffff24;
+ display: block;
+}
+.upg-pips i.on {
+ background: var(--pop);
+ box-shadow: 0 0 8px var(--pop);
+}
+#content .upg-buy {
+ width: auto;
+ min-width: 90px;
+ min-height: 40px;
+ margin: 0;
+ padding: 0 12px;
+ font-size: 13px;
+ flex-shrink: 0;
+}
+
+/* Leaderboard */
+.lb-nick {
+ display: flex;
+ gap: 8px;
+ margin-bottom: 12px;
+}
+.lb-nick input {
+ flex: 1;
+ min-width: 0;
+ background: #100d29;
+ border: 1px solid #ffffff33;
+ border-radius: 13px;
+ color: #fff;
+ font: 600 14px system-ui;
+ padding: 0 12px;
+ min-height: 42px;
+ outline: none;
+}
+.lb-nick input:focus {
+ border-color: var(--pop);
+}
+#content .lb-nick button {
+ width: auto;
+ margin: 0;
+ min-height: 42px;
+ padding: 0 14px;
+ font-size: 13px;
+}
+.lb-list {
+ display: flex;
+ flex-direction: column;
+ gap: 6px;
+ margin: 8px 0 10px;
+}
+.lb-row {
+ display: flex;
+ align-items: center;
+ gap: 10px;
+ padding: 9px 12px;
+ border-radius: 14px;
+ background: #141133cc;
+ border: 1px solid #ffffff1c;
+ font-size: 14px;
+}
+.lb-row.me {
+ border-color: var(--pop);
+ background: #1a2346ee;
+}
+.lb-rank {
+ width: 24px;
+ font-weight: 900;
+ color: #ffdc57;
+ text-align: center;
+}
+.lb-dot {
+ width: 10px;
+ height: 10px;
+ border-radius: 50%;
+ flex-shrink: 0;
+}
+.lb-name {
+ flex: 1;
+ min-width: 0;
+ overflow: hidden;
+ text-overflow: ellipsis;
+ white-space: nowrap;
+ text-align: left;
+}
+.lb-meta {
+ font-size: 11px;
+ color: #aba6d4;
+ display: block;
+}
+.lb-score {
+ font-weight: 900;
+ color: var(--pop);
+ font-variant-numeric: tabular-nums;
+}
+.lb-note {
+ font-size: 12px;
+ color: #b5b0df;
+ margin: 6px 0 0;
+ text-align: center;
+}
+
+.result-grid {
+ display: grid;
+ grid-template-columns: repeat(3, 1fr);
+ gap: 8px;
+ margin: 6px 0 14px;
+}
+.result-stat {
+ background: #151234d9;
+ border: 1px solid #ffffff22;
+ border-radius: 14px;
+ padding: 10px 6px;
+ text-align: center;
+}
+.result-stat small {
+ display: block;
+ font-size: 10px;
+ letter-spacing: 1px;
+ margin-bottom: 4px;
+}
+.result-stat strong {
+ font-size: 17px;
+ color: #fff;
+}
+
+@media (max-aspect-ratio: 1/1) {
+ #buffs {
+  top: calc(max(14px, env(safe-area-inset-top)) + 64px);
+ }
+}
