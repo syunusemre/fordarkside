@@ -12,12 +12,12 @@ const shipY = () => H - Math.max(138, H * 0.22)
 
 const POWER_META = {
  beam:    { icon: '🔆', short: 'Işın',    label: 'IŞIN SİLAHI!',     col: '#4dfcff', dur: 5 },
- flame:   { icon: '☄️', short: 'Alev',    label: 'ALEV SİLAHI!',     col: '#ff6a2b', dur: 7 },
- spread:  { icon: '⚡', short: 'Lazer',   label: 'ÇİFT LAZER!',      label3: 'ÜÇLÜ LAZER!', col: '#56f6ff', dur: 9 },
- rapid:   { icon: '🔥', short: 'Hızlı',   label: 'HIZLI ATEŞ!',      col: '#ffaa33', dur: 8 },
- missile: { icon: '🚀', short: 'Füze',    label: 'GÜDÜMLÜ FÜZE!',    col: '#d57bff', dur: 7 },
- slow:    { icon: '❄️', short: 'Yavaş',   label: 'ZAMAN YAVAŞLADI!', col: '#7dd3ff', dur: 6 },
- shield:  { icon: '🛡️', short: 'Kalkan',  label: 'SÜPER KALKAN!',    col: '#62ffe8', dur: 5 },
+ flame:   { icon: '☄️', short: 'Alev',    label: 'ALEV SİLAHI!',     col: '#ff6a2b', dur: 6 },
+ spread:  { icon: '⚡', short: 'Lazer',   label: 'ÇİFT LAZER!',      label3: 'ÜÇLÜ LAZER!', col: '#56f6ff', dur: 7.5 },
+ rapid:   { icon: '🔥', short: 'Hızlı',   label: 'HIZLI ATEŞ!',      col: '#ffaa33', dur: 6.5 },
+ missile: { icon: '🚀', short: 'Füze',    label: 'GÜDÜMLÜ FÜZE!',    col: '#d57bff', dur: 6 },
+ slow:    { icon: '❄️', short: 'Yavaş',   label: 'ZAMAN YAVAŞLADI!', col: '#7dd3ff', dur: 5 },
+ shield:  { icon: '🛡️', short: 'Kalkan',  label: 'SÜPER KALKAN!',    col: '#62ffe8', dur: 4.5 },
  heal:    { icon: '♥',  short: 'Tamir',   label: 'TAMİR +1 ♥',       col: '#5dff9e', dur: 0 }
 }
 
@@ -113,7 +113,7 @@ function getStats() {
   fireRate: Math.max(0.125, 0.23 - (u.fire || 0) * 0.024),
   shieldDur: 3.0 + (u.shield || 0) * 0.5,
   shieldCd: Math.max(6.2, 10 - (u.shield || 0) * 0.8),
-  maxHp: [4, 5, 5, 6, 7][u.hull || 0] || 4,
+  maxHp: [3, 4, 4, 5, 6][u.hull || 0] || 3,
   safeDur: 1.8 + ((u.hull || 0) >= 2 ? 0.35 : 0) + ((u.hull || 0) >= 4 ? 0.25 : 0),
   magnetR: [45, 110, 165, 220, 280][u.magnet || 0] || 45
  }
@@ -156,8 +156,9 @@ function start() {
   boss: null,
   bossDone: false,
   nextBossAt: endless ? 46 : 0,
-  next: 1.1,
-  nextPickup: rand(4.5, 8.0),
+  next: 0.85,
+  nextPickup: rand(8.5, 13.5),
+  dropCd: 0,
   fire: 0.2,
   flameTick: 0,
   beamTick: 0,
@@ -345,7 +346,11 @@ function spawnPickupAt(x, y) {
 }
 
 function maybeDropPickup(x, y, chance) {
- if (Math.random() <= chance) spawnPickupAt(x, y)
+ if (run.dropCd > 0) return
+ if (Math.random() <= chance) {
+  run.dropCd = 2.6
+  spawnPickupAt(x, y)
+ }
 }
 
 function spawnBoss() {
@@ -373,39 +378,46 @@ function spawnBoss() {
  addFloat(W / 2, H * 0.34, '⚠ ' + a.boss.name.toUpperCase(), '#ff6b8b', 20)
 }
 
+function activeOffenseCount(a) {
+ return Number(a.buffs.beam.t > 0) + Number(a.buffs.flame.t > 0) + Number(a.buffs.spread.t > 0) + Number(a.buffs.rapid.t > 0) + Number(a.buffs.missile.t > 0)
+}
+
 function spawnWave() {
  const a = run
- const diff = a.endless ? Math.min(3.2, 0.4 + t / 42) : level
- // Slower, fairer spawn cadence
- a.next = Math.max(0.68, rand(1.18, 1.68) - diff * 0.14)
- const count = 1 + Math.floor(rand(0, 1.55 + diff * 0.24))
- const lanes = [-0.84, -0.42, 0, 0.42, 0.84]
+ const diff = a.endless ? Math.min(3.4, 0.5 + t / 34) : level
+ const off = activeOffenseCount(a)
+ const ramp = Math.min(0.095, t * 0.0018)
+ const speedBoost = 1 + Math.min(0.28, off * 0.08)
+ // Balanced cadence that accelerates as time passes and when powered up
+ a.next = Math.max(0.4, (rand(0.82, 1.18) - diff * 0.11 - Math.min(0.18, t * 0.0025)) / (1 + off * 0.16))
+ const count = 1 + Math.floor(rand(0, 1.8 + diff * 0.3 + Math.min(0.75, t / 36) + off * 0.22))
+ const lanes = [-0.85, -0.43, 0, 0.43, 0.85]
 
  for (let j = 0; j < count; j++) {
   if (!lanes.length) break
   const x = lanes.splice(Math.floor(rand(0, lanes.length)), 1)[0]
   const roll = Math.random()
-  if (roll < 0.11 + diff * 0.035) {
+  if (roll < 0.12 + diff * 0.04) {
    // Enemy drone
    const hp = diff >= 2 ? 3 : 2
    a.rocks.push({
     x, y: -36, r: 22, kind: 'drone', hp, maxHp: hp,
-    dx: rand(-0.24, 0.24), spin: 0, v: rand(0.088, 0.12) + diff * 0.012,
-    fire: rand(1.2, 2.2), flash: 0
+    dx: rand(-0.3, 0.3), spin: 0, v: (rand(0.13, 0.175) + diff * 0.018 + ramp * 0.7) * speedBoost,
+    fire: rand(1.1, 1.9), flash: 0
    })
-  } else if (roll < 0.24 + diff * 0.04) {
+  } else if (roll < 0.26 + diff * 0.045) {
    // Splitting asteroid
    a.rocks.push({
     x, y: -36, r: 25, kind: 'split', hp: 2, maxHp: 2,
-    dx: rand(-0.18, 0.18), spin: rand(-1.6, 1.6), v: rand(0.105, 0.14) + diff * 0.014, flash: 0
+    dx: rand(-0.24, 0.24), spin: rand(-1.9, 1.9), v: (rand(0.155, 0.205) + diff * 0.022 + ramp * 0.85) * speedBoost, flash: 0
    })
   } else {
-   const heavy = Math.random() < 0.22 + diff * 0.07
+   const heavy = Math.random() < 0.24 + diff * 0.08
    const hp = heavy ? (diff >= 2 ? 4 : 3) : 1
    a.rocks.push({
     x, y: -36, r: heavy ? 30 : 20, kind: heavy ? 'heavy' : 'rock', hp, maxHp: hp,
-    dx: rand(-0.2, 0.2), spin: rand(-1.8, 1.8),
-    v: (heavy ? rand(0.095, 0.128) : rand(0.115, 0.155)) + diff * 0.016 + Math.min(0.035, t * 0.0005),
+    dx: rand(-0.26, 0.26), spin: rand(-2.1, 2.1),
+    v: ((heavy ? rand(0.135, 0.18) : rand(0.165, 0.225)) + diff * 0.024 + ramp * (heavy ? 0.75 : 1)) * speedBoost,
     flash: 0
    })
   }
@@ -427,18 +439,18 @@ function damageRock(a, b, dmg, hitX, hitY) {
   const coinDrop = b.kind === 'drone' ? 4 : b.kind === 'heavy' ? 3 : b.kind === 'split' ? 2 : 1
   a.coins += coinDrop
   bumpCombo(bx, b.y, base, '#ffd485')
-  if (b.kind === 'drone') maybeDropPickup(b.x, b.y, 0.4)
-  else if (b.kind === 'heavy') maybeDropPickup(b.x, b.y, 0.3)
+  if (b.kind === 'drone') maybeDropPickup(b.x, b.y, 0.22)
+  else if (b.kind === 'heavy') maybeDropPickup(b.x, b.y, 0.16)
   else if (b.kind === 'split') {
    for (const dir of [-1, 1]) {
     a.rocks.push({
      x: clamp(b.x + dir * 0.08, -0.9, 0.9), y: b.y, r: 14, kind: 'rock', hp: 1, maxHp: 1,
-     dx: dir * rand(0.22, 0.36), spin: dir * 3.2, v: b.v * 1.12, flash: 0
+     dx: dir * rand(0.26, 0.42), spin: dir * 3.5, v: b.v * 1.15, flash: 0
     })
    }
-   maybeDropPickup(b.x, b.y, 0.22)
+   maybeDropPickup(b.x, b.y, 0.11)
   } else {
-   maybeDropPickup(b.x, b.y, 0.1)
+   maybeDropPickup(b.x, b.y, 0.045)
   }
   b.dead = true
  } else {
@@ -501,6 +513,7 @@ function update(dt) {
  a.score += dt * 10
  a.safe = Math.max(0, a.safe - dt)
  a.leakGrace = Math.max(0, a.leakGrace - dt)
+ a.dropCd = Math.max(0, a.dropCd - dt)
  a.bottomFlash = Math.max(0, a.bottomFlash - dt * 1.4)
  a.fire -= dt
  a.flameTick -= dt
@@ -527,7 +540,7 @@ function update(dt) {
 
  // Random falling power-ups from the top!
  if (a.nextPickup <= 0) {
-  a.nextPickup = rand(5.5, 10.5)
+  a.nextPickup = rand(10.5, 16.5)
   spawnPickupAt(rand(-0.82, 0.82), -26)
  }
 
@@ -750,11 +763,11 @@ function update(dt) {
   if (Math.abs(b.x) > 0.94) b.dx = -Math.sign(b.x) * Math.abs(b.dx)
 
   // Drone shoots plasma
-  if (b.kind === 'drone' && b.y > 20 && b.y < H * 0.6) {
+  if (b.kind === 'drone' && b.y > 20 && b.y < H * 0.62) {
    b.fire -= dt * timeScale
    if (b.fire <= 0) {
-    b.fire = rand(1.8, 2.7)
-    a.eShots.push({ x: sx(b.x), y: b.y + 18, vx: 0, vy: 195 + level * 15, r: 6 })
+    b.fire = rand(1.5, 2.3)
+    a.eShots.push({ x: sx(b.x), y: b.y + 18, vx: 0, vy: 230 + level * 20, r: 6 })
    }
   }
 
