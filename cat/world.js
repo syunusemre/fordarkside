@@ -23,6 +23,11 @@ $('places').innerHTML=svg('<rect x="4" y="9" width="56" height="46" rx="8" fill=
 $('places').onclick=()=>{
  openPanel('Mekânlar',locations.slice(0,renderer?9:3).map(([name,file],i)=>`<button class="scene"><img src="${i===8?'home-view':i<3?file:file+'-view'}.png">${i===8?'İki Katlı Ev':name} ${i===data.place?'✓':''}</button>`).join(''))
  panel.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{if(i===8&&data.place<8)data.returnPlace=data.place;changePlace(i);dialog.close()})
+ if(renderer&&pet()){
+  const b=document.createElement('button');b.id='vetPlace';b.className='scene'
+  b.innerHTML='<img src="clinic-view.png" alt="">Pati Kliniği'
+  b.onclick=()=>treatment.open(pet(),3);panel.querySelector('.scene').after(b)
+ }
 }
 const T=window.THREE, world=$('world')
 let renderer

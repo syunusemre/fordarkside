@@ -105,11 +105,11 @@ async function sync(force=false){
     if(progressMeta.dirty){
      conflict=other
      report('Kayıtlar farklı. Seçim yapmak için eşitlemeye dokun.')
-     if(force||!dialog.open)showConflict()
+     if(force||!dialog.open&&!treatment.active)showConflict()
      else tip('İki kayıt var. Ayarlar → Hesabım')
      return
     }
-    if(!force&&(dialog.open||game||drag||cats3.some(c=>c.stair||c.jump))){
+    if(!force&&(treatment.active||dialog.open||game||drag||cats3.some(c=>c.stair||c.jump))){
      report('Yeni kayıt hazır. Eşitlemek için dokun.');return
     }
     useSave(playerId,other);return

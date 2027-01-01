@@ -58,14 +58,14 @@ const care=(()=>{
   $('patient').querySelector('strong').textContent=p.name
   $('patient').querySelector('small').textContent=breeds[p.i][0]+' · '+stage(p)
   $('groomTab').onclick=()=>open(false,p)
-  $('vetTab').onclick=()=>open(true,p)
+  $('vetTab').onclick=()=>renderer?treatment.open(p,3):open(true,p)
   $(clinic?'vetTab':'groomTab').setAttribute('aria-pressed','true')
   const box=$('service')
   if(!clinic){
    names.forEach((name,i)=>{
     const b=document.createElement('button'),value=status(p,i)
     b.innerHTML=art[i]+'<div>'+name+'<progress max="100" value="'+value+'"></progress></div><small>%'+value+'</small><b>›</b>'
-    b.onclick=()=>groom(p,i);box.append(b)
+    b.onclick=()=>renderer?treatment.open(p,i):groom(p,i);box.append(b)
    })
    $('careNote').textContent=message||'Bir bakım seç ve parmağını kedinin üzerinde gezdir. Bakım her kedi için ayrı kaydedilir.'
   }else{
@@ -85,10 +85,7 @@ const care=(()=>{
    total=Math.min(100,total+n);bar.value=total;$('percent').textContent='%'+Math.floor(total)
    if(total<100)return
    done=true
-   const reward=status(p,i)<=90
-   p.care=stamps(p);p.care[i]=now()
-   if(reward){p.bond=Math.min(200,(p.bond||0)+2);p.v[1]=Math.min(100,p.v[1]+6)}
-   render();catSound.play('purr',p)
+   const reward=finish(p,i)
    open(false,p,names[i]+' tamamlandı.'+(reward?' Dostluğunuz güçlendi!':''))
   }
   function move(e){
@@ -106,16 +103,24 @@ const care=(()=>{
   target.onlostpointercapture=()=>id=null
   target.onclick=e=>{if(e.detail===0)advance(10)}
  }
- function exam(p){
+ function finish(p,i){
+  decay(p)
+  const reward=status(p,i)<=90
+  p.care=stamps(p);p.care[i]=now()
+  if(reward){p.bond=Math.min(200,(p.bond||0)+2);p.v[1]=Math.min(100,p.v[1]+6)}
+  render();catSound.play('purr',p)
+  return reward
+ }
+ function exam(p,host=panel,leave=()=>dialog.close()){
   decay(p);p.care=stamps(p);p.care[3]=now();render()
   const scores=[...p.v,...hours.map((_,i)=>status(p,i))]
   const labels=[...needs,...names],advice=['Mama ver','Birlikte oyna','Uyut',...names]
   const low=scores.map((v,i)=>v<=(i<3?30:50)?i:-1).filter(i=>i>=0)
-  const box=$('service')
+  const box=host.querySelector('#service')
   box.innerHTML='<section id="report"><strong>Muayene sonucu</strong>'+scores.map((v,i)=>'<div>'+labels[i]+'<b>%'+Math.round(v)+'</b></div>').join('')+'<button id="treat"></button></section>'
-  $('careNote').textContent=low.length?'Önerilenler · '+low.map(i=>advice[i]).join(', '):'Her şey yolunda. Tüm ihtiyaçlar karşılandı.'
-  const treat=$('treat')
-  if(!low.length){treat.textContent='Tamam';treat.onclick=()=>dialog.close();return}
+  host.querySelector('#careNote').textContent=low.length?'Önerilenler · '+low.map(i=>advice[i]).join(', '):'Her şey yolunda. Tüm ihtiyaçlar karşılandı.'
+  const treat=box.querySelector('#treat')
+  if(!low.length){treat.textContent='Tamam';treat.onclick=leave;return}
   treat.textContent='Destek bakımı uygula · Ücretsiz'
   treat.onclick=()=>{
    treat.disabled=true
@@ -123,8 +128,13 @@ const care=(()=>{
     if(i<3)p.v[i]=Math.max(p.v[i],65)
     else p.care[i-3]=now()
    }
-   render();catSound.play('purr',p);open(false,p,'Bakım tamamlandı. Kedinin ihtiyaçları dengelendi.')
+   render();catSound.play('purr',p)
+   if(host===panel)open(false,p,'Bakım tamamlandı. Kedinin ihtiyaçları dengelendi.')
+   else{
+    exam(p,host,leave)
+    host.querySelector('#careNote').textContent='Destek bakımı tamamlandı. Kedin eve dönmeye hazır.'
+   }
   }
  }
- return {open,valid,brush,laserIcon}
+ return {open,valid,brush,laserIcon,exam,finish}
 })()

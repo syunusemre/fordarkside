@@ -249,6 +249,7 @@ function tick(now){
  if(document.hidden||now-last<studio.interval)return
  const dt=Math.min(.22,(now-last)/1000)
  last=now
+ if(treatment.active){treatment.frame(dt);return}
  if(studio.frozen&&activeCat()){
   if(W!==world.clientWidth||H!==world.clientHeight)sizeView()
   cameraFrame(dt);renderer.render(scene3,camera);return
