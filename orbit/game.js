@@ -319,6 +319,8 @@ function start() {
   wave: 1,
   waveStart: 0,
   x: 0,
+  vx: 0,
+  speedNorm: 0,
   bank: 0,
   hp: st.maxHp,
   maxHp: st.maxHp,
@@ -360,6 +362,7 @@ function start() {
  lastBuffDom = ''
  view('play')
  applyAnomalyBanner(cfg)
+ addRing(W / 2, shipY(), '#72efff', 78)
  addFloat(W / 2, H * 0.34, cfg.banner, cfg.isAnomaly ? '#ff8aa4' : '#72efff', 18)
 }
 $('start').onclick = start
@@ -474,6 +477,8 @@ canvas.onpointerdown = e => {
  dragging = e.pointerId
  canvas.setPointerCapture(dragging)
  canvas.onpointermove(e)
+ // Short orbital lock-on energy ring around ship
+ addRing(sx(run.x), shipY(), '#72efff', 56)
 }
 canvas.onpointermove = e => {
  if (e.pointerId === dragging) goal = clamp((e.clientX / innerWidth - 0.5) * W / widthLimit(), -1, 1)
@@ -726,18 +731,35 @@ function getMovingPlanet() {
 // --- Update ---
 function update(dt) {
  const a = run, cfg = a.cfg, y = shipY(), st = a.stats
- const prev = a.x
+ const prev = a.x, prevVx = a.vx || 0
  a.x = steer(a.x, dt, st.moveSpeed / widthLimit())
- a.bank += (clamp((a.x - prev) * 20, -0.36, 0.36) - a.bank) * dt * 9
+ a.vx = (a.x - prev) / Math.max(0.004, dt)
+ a.speedNorm = clamp(Math.abs(a.vx) / 2.2, 0, 1)
+ // Dynamic banking/tilt when turning or accelerating
+ a.bank += (clamp(a.vx * 0.24, -0.42, 0.42) - a.bank) * Math.min(1, dt * 11)
+ // Subtle lock-on ring on sharp orbital direction reversal
+ if (Math.abs(a.vx) > 1.35 && prevVx * a.vx < -0.5) {
+  addRing(sx(a.x), y, '#72efff', 48)
+ }
 
  const shipPx = sx(a.x)
  const timeScale = a.buffs.slow.t > 0 ? 0.42 : 1
  const anomId = cfg.anomaly?.id || null
 
- // Engine exhaust trail
- if (Math.random() < 0.7) {
-  const tCol = a.buffs.flame.t > 0 ? '#ff6a2b' : a.buffs.beam.t > 0 ? '#4dfcff' : a.buffs.rapid.t > 0 ? '#ffaa33' : '#56f6ff'
-  trails.push({ x: shipPx + rand(-4, 4), y: y + 26, r: rand(3, 6), life: 0.28, col: tCol })
+ // Speed-reactive engine trail + acceleration sparks/dust
+ const tCol = a.buffs.flame.t > 0 ? '#ff6a2b' : a.buffs.beam.t > 0 ? '#4dfcff' : a.buffs.rapid.t > 0 ? '#ffaa33' : '#56f6ff'
+ const trailLife = 0.22 + a.speedNorm * 0.26
+ if (Math.random() < 0.65 + a.speedNorm * 0.35) {
+  trails.push({ x: shipPx + rand(-4, 4), y: y + 26, r: rand(3, 5.5 + a.speedNorm * 2.5), life: trailLife, maxLife: trailLife, col: tCol })
+ }
+ if (a.speedNorm > 0.32 && Math.random() < 0.45) {
+  fx.push({
+   x: shipPx + rand(-7, 7), y: y + 30,
+   col: Math.random() < 0.5 ? '#ffe58a' : tCol,
+   type: Math.random() < 0.65 ? 'spark' : 'dust',
+   vx: -a.vx * 42 + rand(-28, 28), vy: rand(65, 130),
+   life: rand(0.16, 0.34), maxLife: 0.34, size: rand(1.8, 3.6)
+  })
  }
 
  // Timers
@@ -1102,119 +1124,9 @@ function planet(x, y, r, color, atmoCol, seed = 1) {
  OrbitRender.drawPlanet(c, x, y, r, color, atmoCol, seed)
 }
 
-function rocket(x, y, k, angle) {
+function rocket(x, y, k, angle, speedNorm = 0) {
  const paint = meta.colors[profile.skin] || meta.colors[0]
- const shipId = profile.ship || 0
- // Directional shadow-map drop shadow + Ambient Occlusion under ship
- c.save()
- c.fillStyle = 'rgba(2,1,12,0.34)'
- c.beginPath(); c.ellipse(x + 9 * k, y + 12 * k, 22 * k, 32 * k, angle, 0, TAU); c.fill()
- c.restore()
-
- c.save()
- c.translate(x, y)
- c.rotate(angle)
- c.scale(k, k)
- glow(0, 24, 68, paint + '66')
- glow(0, 45, 34, '#ff7746b0')
- const flameLen = 64 + Math.sin(clock * 35) * 7
-
- if (shipId === 1) {
-  // Avcı X-2: sharp twin-wing interceptor jet
-  poly('#ff7840', -8, 22, 0, flameLen, 8, 22)
-  poly('#ffe57d', -4, 22, 0, 48, 4, 22)
-  for (const d of [-1, 1]) {
-   c.save(); c.scale(d, 1)
-   poly('#130e41', 6, -16, 32, 16, 30, 30, 8, 20)
-   poly(paint, 8, -11, 29, 15, 27, 25, 9, 16)
-   block(17, -4, 4, 18, '#dfe8ff')
-   c.restore()
-  }
-  poly(gradient(-42, 26, '#ffffff', '#cfe2ff', '#7b78e8'), 0, -48, 12, -8, 9, 24, -9, 24, -12, -8)
-  c.strokeStyle = '#190f48'; c.lineWidth = 2; c.stroke()
-  poly(paint, 0, -46, 6, -24, -6, -24)
-  poly('#1c1240', 0, -18, 6, -2, 0, 8, -6, -2)
-  poly(paint, 0, -14, 4, -2, 0, 5, -4, -2)
- } else if (shipId === 2) {
-  // Zırhlı Titan: heavy armored cruiser with twin thrusters
-  for (const tx of [-12, 12]) {
-   poly('#ff7840', tx - 6, 24, tx, flameLen - 6, tx + 6, 24)
-   poly('#ffe57d', tx - 3, 24, tx, 46, tx + 3, 24)
-  }
-  for (const d of [-1, 1]) {
-   c.save(); c.scale(d, 1)
-   poly('#130e41', 12, -22, 28, -8, 30, 24, 12, 26)
-   poly(paint, 14, -18, 25, -6, 26, 20, 14, 22)
-   c.restore()
-  }
-  poly(gradient(-38, 28, '#eef4ff', '#b9c8f5', '#6864b8'), 0, -42, 16, -24, 16, 24, -16, 24, -16, -24)
-  c.strokeStyle = '#190f48'; c.lineWidth = 2.2; c.stroke()
-  block(-12, -16, 24, 6, paint)
-  disc(0, 2, 10, '#2a1b54'); disc(0, 2, 7, paint); disc(-2, 0, 2.5, '#fff')
- } else if (shipId === 3) {
-  // Çift-Namlu Fırtına: wide dual-barrel starfighter
-  for (const tx of [-10, 10]) {
-   poly('#ff7840', tx - 5, 22, tx, flameLen - 4, tx + 5, 22)
-   poly('#ffe57d', tx - 3, 22, tx, 46, tx + 3, 22)
-  }
-  for (const d of [-1, 1]) {
-   c.save(); c.scale(d, 1)
-   poly('#130e41', 8, -10, 34, 4, 34, 26, 10, 22)
-   poly(paint, 10, -7, 30, 6, 30, 22, 11, 18)
-   // Twin wing-tip blasters
-   block(20, -28, 6, 32, '#dfe8ff')
-   block(21, -32, 4, 8, '#56f6ff')
-   c.restore()
-  }
-  poly(gradient(-36, 24, '#ffffff', '#d6e3ff', '#7d79e6'), 0, -38, 13, -12, 11, 22, -11, 22, -13, -12)
-  c.strokeStyle = '#190f48'; c.lineWidth = 2; c.stroke()
-  disc(0, -6, 9, '#2b1b56'); disc(0, -6, 6, paint); disc(-2, -8, 2.5, '#fff')
- } else if (shipId === 4) {
-  // Hiper Nova: sleek delta-wing flagship with triple thrusters & plasma core
-  for (const tx of [-14, 0, 14]) {
-   const fl = tx === 0 ? flameLen + 8 : flameLen - 10
-   poly('#56f6ff', tx - 5, 24, tx, fl, tx + 5, 24)
-   poly('#ffffff', tx - 2.5, 24, tx, fl - 14, tx + 2.5, 24)
-  }
-  for (const d of [-1, 1]) {
-   c.save(); c.scale(d, 1)
-   poly('#160d3d', 6, -26, 36, 18, 28, 30, 8, 20)
-   poly(paint, 9, -20, 32, 17, 25, 25, 9, 16)
-   poly('#ffcf44', 14, -6, 26, 14, 21, 18, 12, 4)
-   c.restore()
-  }
-  poly(gradient(-48, 26, '#ffffff', '#e6f2ff', '#9c8cff'), 0, -50, 13, -16, 10, 25, -10, 25, -13, -16)
-  c.strokeStyle = '#190f48'; c.lineWidth = 2; c.stroke()
-  glow(0, -6, 16, paint + 'aa')
-  disc(0, -6, 9, '#1b1140'); disc(0, -6, 6.5, '#fff'); disc(0, -6, 4, paint)
- } else {
-  // Keşifçi Mk.1: classic sleek rocket
-  poly('#ff7840', -10, 24, 0, flameLen + 2, 10, 24)
-  poly('#ffe57d', -6, 24, 0, 52, 6, 24)
-  for (const d of [-1, 1]) {
-   c.save(); c.scale(d, 1)
-   poly('#130e41', 8, -8, 26, 11, 29, 36, 9, 26)
-   poly(paint, 10, -5, 24, 12, 26, 31, 10, 21)
-   c.restore()
-  }
-  block(-11, 21, 22, 9, '#564591')
-  c.beginPath()
-  c.moveTo(0, -45)
-  c.bezierCurveTo(20, -25, 17, 4, 12, 24)
-  c.lineTo(-12, 24)
-  c.bezierCurveTo(-17, 4, -20, -25, 0, -45)
-  c.fillStyle = gradient(-32, 28, '#ffffff', '#dfe8ff', '#8d88ef')
-  c.fill()
-  c.strokeStyle = '#190f48'
-  c.lineWidth = 2
-  c.stroke()
-  poly(paint, -11, -24, 0, -43, 11, -24)
-  disc(0, -6, 11, '#31215b')
-  disc(0, -6, 8, paint)
-  disc(-3, -9, 3, '#fff')
-  poly('#7668cd', 0, 6, -4, 28, 0, 36, 4, 28)
- }
- c.restore()
+ OrbitRender.drawShip(c, x, y, k, angle, paint, profile.ship || 0, clock, speedNorm)
 }
 
 function drawHexShield(x, y, r) {
@@ -1372,6 +1284,7 @@ function draw(home) {
 
  const starSpeed = home ? 6 : (a.buffs?.slow?.t > 0 ? 28 : (cfg.anomaly?.id === 'overdrive' ? 110 : 66))
  OrbitRender.drawBackdrop(c, W, H, cfg, stars, clock, home, starSpeed)
+ OrbitRender.drawSplineComets(c, W, H, clock, cfg.atmoCol)
 
  const prog = home ? 0 : (a.endless ? (Math.sin(clock * 0.15) * 0.5 + 0.5) * 0.5 : a.progress)
  planet(
@@ -1407,11 +1320,26 @@ function draw(home) {
   block(0, H - 64, W, 64, g)
  }
 
- // Additive bloom pass for engine trails, beam, flames, lasers, and plasma
+ // Additive bloom pass for engine trails, spline steering arc, beam, flames, lasers, and plasma
  withBloom(() => {
+  // Curved quadratic Bézier spline trajectory guide when steering toward target
+  if (goal != null && Math.abs(goal - a.x) > 0.05) {
+   const x0 = sx(a.x), x1 = sx(goal), sy = shipY()
+   const midX = (x0 + x1) * 0.5, midY = sy - Math.min(44, Math.abs(x1 - x0) * 0.25)
+   c.strokeStyle = '#72efff55'
+   c.lineWidth = 2
+   c.setLineDash([5, 6])
+   c.beginPath(); c.moveTo(x0, sy); c.quadraticCurveTo(midX, midY, x1, sy); c.stroke()
+   c.setLineDash([])
+   c.strokeStyle = '#72efff88'
+   c.lineWidth = 1.6
+   c.beginPath(); c.arc(x1, sy, 9 + Math.sin(clock * 12) * 2, 0, TAU); c.stroke()
+  }
+
   for (const tr of trails) {
-   c.globalAlpha = clamp(tr.life / 0.28, 0, 1) * 0.65
-   disc(tr.x, tr.y, tr.r * (tr.life / 0.28) * 1.2, tr.col)
+   const lk = clamp(tr.life / (tr.maxLife || 0.28), 0, 1)
+   c.globalAlpha = lk * 0.68
+   disc(tr.x, tr.y, tr.r * lk * 1.25, tr.col)
   }
   c.globalAlpha = 1
 
@@ -1497,7 +1425,7 @@ function draw(home) {
  })
 
  if (a.active > 0) withBloom(() => drawHexShield(sx(a.x), shipY(), 49))
- if (a.safe <= 0 || Math.floor(t * 12) % 2) rocket(sx(a.x), shipY(), 0.92, a.bank)
+ if (a.safe <= 0 || Math.floor(t * 12) % 2) rocket(sx(a.x), shipY(), 0.92, a.bank, a.speedNorm || 0)
 
  // Multi-type Particle System (debris shards, dust puffs, and bloom sparks)
  for (const p of fx) {
