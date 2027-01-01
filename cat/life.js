@@ -33,7 +33,8 @@ function lifeFrame(c){
  c.warning.className='hungerTag'
  document.querySelector('main').append(c.warning)
  }
- c.warning.hidden=c.p.v[0]>20||!c.root.visible
+ const hidden=c.p.v[0]>20||!c.root.visible
+ if(c.warning.hidden!==hidden)c.warning.hidden=hidden
  if(!c.warning.hidden){
  const v=new T.Vector3(c.x,c.root.position.y+size*(2.51-.86*c.fold),c.z).project(camera)
  c.warning.textContent='🍽 '+c.p.name+' acıktı'

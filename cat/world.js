@@ -46,19 +46,22 @@ function oval(parent,c,x,y,z,w,h=w,d=w,geo=ballGeo){
  o.scale.set(w,h,d);o.position.set(x,y,z);parent.add(o);return o
 }
 function coat(i,head){
- const [,,base,mark,type]=breeds[i],geo=new T.SphereGeometry(1,112,80)
- const pos=geo.attributes.position,colors=[]
+ const [,,base,mark,type]=breeds[i],geo=shape("coatSphere",()=>new T.SphereGeometry(1,112,80)).clone()
+ const pos=geo.attributes.position,colors=new Float32Array(pos.count*3)
+ const col=new T.Color(),main=new T.Color(base),pattern=new T.Color(mark),cream=new T.Color('#fff4df')
+ const bib=head&&['stripe','split','spot'].includes(type)
  for(let n=0;n<pos.count;n++){
  const x=Math.abs(pos.getX(n)),y=pos.getY(n),z=pos.getZ(n)
- let col=new T.Color(base),m=0
+ col.copy(main)
+ let m=0
  if(type==='stripe'){
  if(head)m=+(y>.43+1.1*x*x&&Math.abs(Math.sin(x*13+y*.45))<.5&&x<.58||x>.74&&y<.08&&y>-.42&&Math.sin(24*y+x*4)>.48)
  else m=+(y>-.2+.22*Math.cos(7*z)&&Math.cos(z*15+y*2)>.45)
  }else if(type==='spot')m=+(Math.sin(x*18+z*9)*Math.cos(y*16+z*11)>.47)
  else if(type==='van')m=+(head&&y>.58&&x>.17)
  else if(type==='mask'||type==='split')m=head?Math.min(1,Math.max(0,(z-.29)*2.5)):Math.max(0,-z-.2)
- col.lerp(new T.Color(mark),m*.88)
- if(head&&['stripe','split','spot'].includes(type)&&z>.55&&y<.18-1.85*x&&y>-.8)col.set('#fff4df')
+ col.lerp(pattern,m*.88)
+ if(bib&&z>.55&&y<.18-1.85*x&&y>-.8)col.copy(cream)
  col.multiplyScalar((.92+.15*Math.random())*(1+.17*y))
  // Round the cheekbones, soften the forehead and taper the waist behind the ribs.
  if(head){
@@ -69,9 +72,9 @@ function coat(i,head){
   const waist=Math.exp(-(((z+.28)*4)**2))
   pos.setXYZ(n,pos.getX(n)*(1-.115*waist),y+.105*waist*Math.max(0,-y),z)
  }
- colors.push(col.r,col.g,col.b)
+ col.toArray(colors,n*3)
  }
- geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+ geo.setAttribute('color',new T.BufferAttribute(colors,3))
  geo.computeVertexNormals()
  return geo
 }

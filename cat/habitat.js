@@ -1,10 +1,17 @@
 // Tapered tufts follow each coat normal, with shorter hairs around the eyes.
+let furScratch
 function growFur(body,head,long,i){
  const furMaterial=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:1})
  furMaterial.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace("#include <normal_fragment_begin>","#include <normal_fragment_begin>\nnormal *= faceDirection;")};
  for(const mesh of [body,head].map(g=>g.children.find(m=>m.geometry?.attributes.color))){
  const {position:p,color:c}=mesh.geometry.attributes
- const points=[],colors=[],normals=[]
+ if(!furScratch||furScratch.position.length<p.count*9){
+  const buffer=()=>new Float32Array(p.count*9)
+  furScratch={position:buffer(),color:buffer(),normal:buffer()}
+ }
+ const {position:points,color:colors,normal:normals}=furScratch
+ const light=[.81,.89,1.14]
+ let n=0
  const face=mesh.parent===head
  const base=long?.133:.063
  for(let j=0;j<p.count;j++){
@@ -13,15 +20,22 @@ function growFur(body,head,long,i){
  const len=base*(.51+Math.random()*.67)*(face&&y<.1?1.3:1)
  const a=Math.random()*6.28,w=.008+Math.random()*.011
  const vx=Math.sin(a)*w,vy=Math.cos(a)*w,vz=Math.cos(2*a)*w
- points.push(x-vx,y-vy,z-vz,x+vx,y+vy,z+vz,x*(1+len*(face?1.19:1)),y*(1+len)-len*(face?.92:.53),z*(1+len)-len*(face?.38:1.02))
- for(const light of [.81,.89,1.14]){
- colors.push(c.getX(j)*light,c.getY(j)*light,c.getZ(j)*light)
- normals.push(x,y,z)
+ points[n]=x-vx;points[n+1]=y-vy;points[n+2]=z-vz
+ points[n+3]=x+vx;points[n+4]=y+vy;points[n+5]=z+vz
+ points[n+6]=x*(1+len*(face?1.19:1))
+ points[n+7]=y*(1+len)-len*(face?.92:.53)
+ points[n+8]=z*(1+len)-len*(face?.38:1.02)
+ for(let k=0;k<3;k++,n+=3){
+  colors[n]=c.getX(j)*light[k];colors[n+1]=c.getY(j)*light[k];colors[n+2]=c.getZ(j)*light[k]
+  normals[n]=x;normals[n+1]=y;normals[n+2]=z
  }
  }
  const g=new T.BufferGeometry()
- for(const [key,arr] of Object.entries({position:points,normal:normals,color:colors}))g.setAttribute(key,new T.Float32BufferAttribute(arr,3))
- mesh.add(new T.Mesh(g,furMaterial))
+ for(const [key,arr] of Object.entries(furScratch))g.setAttribute(key,new T.BufferAttribute(arr.slice(0,n),3))
+ const strands=new T.Mesh(g,furMaterial)
+ strands.renderOrder=1
+ strands.raycast=()=>{} // Pick the solid coat underneath, not thousands of individual hairs.
+ mesh.add(strands)
  }
 }
 const scenes=[],cats3=[],clamp=(x,l,h)=>Math.max(l,Math.min(h,x))
@@ -79,7 +93,7 @@ function plant(g,x,z,s){
 function buildPlace(){
  if(room){scene3.remove(room);releaseMeshes(room)}
  drifting=[];ripples=[];spots=[];bulbs=[]
- room=group(scene3);home=data.place
+ room=group(scene3);room.matrixAutoUpdate=false;home=data.place
  const beach=home===2,out=home!==0
  scene3.background=new T.Color(beach?'#89dafa':'#a2e3ff')
  const cream='#fff1cb',wood='#ad643b',pink=palettes[home]?.[0]??(beach?'#40babb':out?'#f89b45':'#ed7772')
@@ -173,6 +187,7 @@ function buildPlace(){
  ball=group(room,home>=8?-.65:-half*.46,.37,1.58)
  oval(ball,'#e94771',0,0,0,.318)
  for(let j=0;j<5;j++)hoop(ball,'#ff9bac',0,0,0,.318,.042).rotation.set(j*.54,.4,j*.78)
+ drawing.place()
 }
 
 

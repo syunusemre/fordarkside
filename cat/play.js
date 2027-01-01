@@ -29,22 +29,23 @@ function spawn(p){
  c.mouth=oval(c.head,'#55232b',0,-.225,.625,.112,.104,.025)
  c.tongue=oval(c.head,'#ff8d9d',0,-.265,.65,.078,.049,.073)
  c.mouth.visible=c.tongue.visible=false
- cats3.push(c)
+ drawing.cat(c);cats3.push(c)
 }
 const mobileDevice=matchMedia("(pointer:coarse), (max-width: 760px)")
 function sizeView(){
  W=Math.max(1,world.clientWidth);H=Math.max(1,world.clientHeight)
  const aspect=W/H
- renderer.setPixelRatio(studio.ratio());renderer.setSize(W,H)
+ const ratio=studio.ratio()
+ if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio)
+ if(renderer.domElement.width!==Math.floor(W*ratio)||renderer.domElement.height!==Math.floor(H*ratio))renderer.setSize(W,H)
  camera.fov=aspect<.9?49:39;camera.aspect=aspect
  camera.position.set(0,aspect<.9?8.6:6.25,11)
  camera.lookAt(0,aspect<.9?1.48:1.17,0);camera.updateProjectionMatrix();camera.updateMatrixWorld()
 }
 function layout(){
- sizeView()
- const aspect=camera.aspect
- half=clamp(aspect*(aspect<.9?5.68:4.11),1.89,8.4)
- buildPlace()
+ if(W!==world.clientWidth||H!==world.clientHeight)sizeView()
+ const aspect=camera.aspect,extent=clamp(aspect*(aspect<.9?5.68:4.11),1.89,8.4)
+ if(!room||home!==data.place||half!==extent){half=extent;buildPlace()}
  const residents=home>=8?[activeCat()]:cats3
  document.body.classList.toggle('pack',residents.length>3)
  const n=residents.length,cols=Math.min(n,Math.ceil(Math.sqrt(n*half/3.2))),rows=Math.ceil(n/cols)
@@ -141,6 +142,7 @@ function playBall(list){
 }
 function pick(e){
  const ray=new T.Raycaster()
+ ray.layers.enable(1)
  ray.setFromCamera(new T.Vector2(e.clientX/W*2-1,1-e.clientY/H*2),camera)
  const point=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),new T.Vector3())
  const hits=ray.intersectObjects([sofa,post,ball,...spots.map(s=>s.node),...visibleCats().map(c=>c.root)],true)
@@ -242,14 +244,18 @@ function animateCat(c,dt,action){
  c.shade.position.set(c.x,surface+.008,c.z)
  if(selected){
  $('bubble').style.visibility=zoom<.72||c.stair||c.ride||c.p.v[0]<=20?'hidden':''
+ if($('bubble').style.visibility==='hidden')return
  const v=new T.Vector3(c.x,c.y+stairHeight(c)+(2.41-c.fold*(c.kind===3||c.kind===4?0:c.kind===5?.38:.88))*scale,c.z).project(camera),size=H*scale*.249
- $('pet').style.cssText='width:'+size+'px;height:'+size+'px;left:'+clamp((1+v.x)*W/2,74,W-74)+'px;top:'+Math.max(96,(1-v.y)*H/2)+'px'
+ const hud=$('pet').style
+ hud.width=hud.height=size+'px'
+ hud.left=Math.round(clamp((1+v.x)*W/2,74,W-74))+'px'
+ hud.top=Math.round(Math.max(96,(1-v.y)*H/2))+'px'
  }
 }
 let graphicsLost=false
 function tick(now){
  requestAnimationFrame(tick)
- if(document.hidden||!world.clientWidth||!world.clientHeight||now-last<studio.interval)return
+ if(document.hidden||now-last<studio.interval||!world.clientWidth||!world.clientHeight)return
  const dt=Math.min(.15,(now-last)/1000)
  last=now
  if(graphicsLost)return
@@ -278,7 +284,8 @@ function tick(now){
  ball.scale.setScalar(Math.min(1,scale*1.16))
  ball.position.y=game?ball.position.y:.088+.32*ball.scale.x;ballShadow.position.set(ball.position.x,.101,ball.position.z)
  if(clock>marker.until)marker.visible=false
- for(const c of visible){animateCat(c,dt);trackPin(c)}
+ for(const c of visible)animateCat(c,dt)
+ for(const c of visible)trackPin(c)
  if(pilot.eyes)activeCat().root.visible=activeCat().shade.visible=false
  room.userData.sky?.position.copy(camera.position)
  ambientMotion();festiveMotion();renderer.render(scene3,camera)
@@ -287,7 +294,7 @@ if(renderer){
  world.append(renderer.domElement)
  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();graphicsLost=true;drag=null;laser.stop();tip('Görüntü yenileniyor…')})
  renderer.domElement.addEventListener('webglcontextrestored',()=>{graphicsLost=false;last=performance.now();sizeView();tip('Oyun devam ediyor')})
- scene3=new T.Scene();camera=new T.PerspectiveCamera(39,1,.055,520)
+ scene3=new T.Scene();scene3.matrixAutoUpdate=false;scene3.onBeforeRender=drawing.update;camera=new T.PerspectiveCamera(39,1,.055,520)
  scene3.add(new T.HemisphereLight(0xfffbf6,0xe4c5ba,1.61))
  const sun=new T.DirectionalLight(0xfff1d8,2.02)
  renderer.shadowMap.enabled=true

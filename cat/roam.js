@@ -2,6 +2,7 @@
 function releaseMeshes(root){
  const shared=new Set([...shapes.values(),...mats.values(),ballGeo])
  root.traverse(m=>{
+  if(m.isInstancedMesh)m.dispose()
   if(m.geometry&&!shared.has(m.geometry))m.geometry.dispose()
   if(m.material&&!shared.has(m.material))m.material.dispose()
  })
@@ -205,19 +206,17 @@ const pilot=(()=>{
  return {get active(){return !!cat},get eyes(){return eyes&&!!cat},get air(){return air},move,close,controls:c=>cat===c}
 })()
 
-function overview(){
- const progress=clamp((.67-zoom)/.4,0,1)
- if(!progress)return
+// Orbit around the target throughout the transition, never interpolate the eye and aim separately.
+function overview(angle,radius){
+ const u=clamp((.42-zoom)/.15,0,1),t=u*u*(3-2*u)
  const portrait=W<H,span=edge+4,depth=(front+5)/2+4
  const height=Math.max((portrait?depth:span)/camera.aspect,portrait?span:depth)/Math.tan(camera.fov*Math.PI/360)
- const t=progress*progress*(3-2*progress)
- const target=new T.Vector3(0,0,(front-3.35)/2)
- const end=target.clone().add(new T.Vector3(portrait?.1:0,height*(portrait?1.82:1.34),portrait?0:.1))
- const q=camera.quaternion.clone()
- const pos=camera.position.clone()
- camera.position.copy(end);camera.lookAt(target)
- camera.quaternion.slerp(q,1-t)
- camera.position.lerp(pos,1-t);camera.updateMatrixWorld()
+ const az=yaw*(1-t)+(portrait?Math.PI/2:0)*t
+ const elevation=angle+(Math.PI/2-.001-angle)*t
+ const r=radius+(height*(portrait?1.82:1.34)-radius)*t
+ const x=focus.x*(1-t),y=focus.y*(1-t),z=focus.z*(1-t)+(front-3.35)*.5*t
+ camera.position.set(x+Math.sin(az)*Math.cos(elevation)*r,y+Math.sin(elevation)*r,z+Math.cos(az)*Math.cos(elevation)*r)
+ camera.lookAt(x,y,z);camera.updateMatrixWorld()
 }
 function trackPin(c){
  const show=!pilot.active&&!studio.photo&&!laser.active&&c.root.visible&&(zoom<.7||multi||c.ride)
@@ -228,11 +227,22 @@ function trackPin(c){
   document.querySelector('main').append(b)
   b.onclick=()=>{select(c.p.i);mode(false,solo);zoom=1;pitch=yaw=0;focus.set(c.x,1,c.z)}
  }
- const v=new T.Vector3(c.x,c.root.position.y+2.25*c.root.scale.x,c.z).project(camera)
- c.pin.hidden=v.z>1||v.z<0
- const chosen=c===activeCat()
- if(!chosen&&dist(c,activeCat())<scale*(zoom<.7?5:1.5)){c.pin.hidden=true;return}
- c.pin.textContent=chosen?c.p.name:'•'
+ const v=c.pinPoint??=new T.Vector3()
+ v.set(c.x,c.root.position.y+2.25*c.root.scale.x,c.z).project(camera)
+ const selected=activeCat(),chosen=c===selected
+ const hidden=v.z>1||v.z<0||(!chosen&&dist(c,selected)<scale*(zoom<.7?5:1.5))
+ if(c.pin.hidden!==hidden)c.pin.hidden=hidden
+ if(hidden)return
+ if(chosen&&zoom>.42){
+  const q=c.pinNeighbor??=new T.Vector3()
+  for(const other of cats3){
+   if(other===c||!other.root.visible)continue
+   q.set(other.x,other.root.position.y+2.25*other.root.scale.x,other.z).project(camera)
+   if(q.z<1&&Math.abs(q.x-v.x)*W<148&&q.y>v.y&&(q.y-v.y)*H<140)v.y=q.y
+  }
+ }
+ const label=chosen?c.p.name:'•'
+ if(c.pin.textContent!==label)c.pin.textContent=label
  c.pin.style.zIndex=chosen?2:1
  c.pin.style.left=clamp((1+v.x)*W/2,40,W-40)+'px'
  c.pin.style.top=clamp((1-v.y)*H/2,55,H-70)+'px'

@@ -2,13 +2,13 @@ const files = [
  'index.html','style.css','mobile.css','roam.css','treatment.css','app.webmanifest','build/three.min.js','build/firebase.js',
  'pati-180.png','pati-192.png','pati-512.png',
  'meow.mp3','purr.mp3',
- ...'care-room treatment care laser friends anatomy storage cloud art collection companions controls decor explore fallback game habitat house landscapes life mobile park studio roam play poses wardrobe world'.split(' ').map(n=>n+'.js'),
+ ...'care-room treatment care laser friends anatomy storage cloud art collection companions controls decor explore fallback game habitat house landscapes life mobile park studio roam drawing play poses wardrobe world'.split(' ').map(n=>n+'.js'),
  ...'room garden beach lake-view snow-view city-view sakura-view holiday-view home-view clinic-view'.split(' ').map(n=>n+'.png')
 ]
 if(typeof module!=='undefined') module.exports=files
 else {
  const prefix='pati-evi-'+self.registration.scope+'-'
- const version=prefix+(self.release||'roam1')
+ const version=prefix+(self.release||'batch1')
  self.addEventListener('install',event=>event.waitUntil(
    caches.open(version).then(cache=>cache.addAll(files.map(file=>new Request(file,{cache:'reload'}))))
  ))

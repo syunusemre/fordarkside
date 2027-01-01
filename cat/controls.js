@@ -97,15 +97,14 @@ function cameraFrame(dt){
  const c=activeCat(),small=W/H<.9
  if(home>=8){houseCamera(c,dt);return}
  const center=solo?new T.Vector3(c.x*.97,1.2+c.y*.55,c.z*.94):multi?groupCenter(small):new T.Vector3(c.x,c.y+scale*1.05,c.z)
- if(multi&&zoom>.68){
+ if(multi&&zoom>.42){
   const far=cats3.some(o=>Math.abs(o.x-center.x)>(small?2.5:6)/zoom||Math.abs(o.z-center.z)>3.5/zoom)
   if(far)center.set(c.x,c.y+scale,c.z)
  }
  center.y+=stairHeight(c)+(c.rideHeight||0)*.55;focus.lerp(center,1-Math.exp(-dt*studio.follow))
  const angle=clamp((small?.58:.437)+pitch,.23,1.24)
  const r=(small?13.1:12.1)/(zoom*(solo?(small?.86:.84):1))
- camera.position.set(Math.sin(yaw)*Math.cos(angle)*r,Math.sin(angle)*r,Math.cos(yaw)*Math.cos(angle)*r).add(focus)
- camera.lookAt(focus);camera.updateMatrixWorld();overview()
+ overview(angle,r)
 }
 function magnify(f){zoom=clamp(zoom*f,.27,2.55)}
 function pointer(){
