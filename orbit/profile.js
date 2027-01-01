@@ -24,6 +24,7 @@ const blank = () => ({
  skin: 0,
  best: 0,
  endlessBest: 0,
+ maxLevel: 1,
  runs: 0,
  wins: 0,
  seen: [],
@@ -38,6 +39,7 @@ function normalize(g) {
  out.seen = Array.isArray(out.seen) ? out.seen : []
  out.upgrades = Object.assign({ fire: 0, shield: 0, hull: 0, magnet: 0 }, out.upgrades || {})
  out.endlessBest = Number(out.endlessBest || 0)
+ out.maxLevel = Math.max(1, Math.min(500, Number(out.maxLevel || 1)))
  out.nick = typeof out.nick === 'string' ? out.nick.slice(0, 18) : ''
  return out
 }
@@ -79,6 +81,9 @@ function apply(g, o) {
   g.wins += Number(!!o.win)
   g.best = Math.max(g.best, o.score)
   if (o.endless) g.endlessBest = Math.max(g.endlessBest || 0, o.score)
+  if (o.win && o.level && o.level >= 1) {
+   g.maxLevel = Math.min(500, Math.max(g.maxLevel || 1, o.level + 1))
+  }
   g.money += o.gold
  } else if (o.type === 'skin') {
   if (!g.owned.includes(o.skin)) {
@@ -110,6 +115,7 @@ function paint() {
  $('best').textContent = 'Rekor · ' + profile.best
  $('wallet').textContent = '● ' + profile.money
  $('account').textContent = uid ? (linked ? 'Hesabım' : 'Eşitle') : 'Giriş yap'
+ window.onProfileReady?.()
  try {
   localStorage[key] = JSON.stringify({ profile, pendingOps })
  } catch {

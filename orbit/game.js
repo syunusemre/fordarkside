@@ -2,8 +2,13 @@ const canvas = $('screen'), c = canvas.getContext('2d'), TAU = Math.PI * 2
 const clamp = (a, l, h) => Math.min(h, Math.max(l, a))
 const rand = (a, b) => a + Math.random() * (b - a)
 
-let W, H, wide, mode = 'home', level = 0, t = 0, last = 0, run = {}, keys = {}, dragging, goal
+let W, H, wide, mode = 'home', t = 0, last = 0, run = {}, keys = {}, dragging, goal
 let fx = [], floats = [], rings = [], trails = [], clock = 0, shake = 0, lastMult = 1
+
+// Selected campaign level (1..500) or Endless mode
+let selectedMode = 'campaign'
+let selectedLevel = 1
+let syncedInitialLevel = false
 
 const stars = Array.from({ length: 210 }, () => [Math.random(), Math.random(), Math.random()])
 const widthLimit = () => Math.min(W * 0.5 - 30, 380)
@@ -11,14 +16,14 @@ const sx = x => W / 2 + x * widthLimit()
 const shipY = () => H - Math.max(138, H * 0.22)
 
 const POWER_META = {
- beam:    { icon: '🔆', short: 'Işın',    label: 'IŞIN SİLAHI!',     col: '#4dfcff', dur: 5 },
- flame:   { icon: '☄️', short: 'Alev',    label: 'ALEV SİLAHI!',     col: '#ff6a2b', dur: 6 },
- spread:  { icon: '⚡', short: 'Lazer',   label: 'ÇİFT LAZER!',      label3: 'ÜÇLÜ LAZER!', col: '#56f6ff', dur: 7.5 },
- rapid:   { icon: '🔥', short: 'Hızlı',   label: 'HIZLI ATEŞ!',      col: '#ffaa33', dur: 6.5 },
- missile: { icon: '🚀', short: 'Füze',    label: 'GÜDÜMLÜ FÜZE!',    col: '#d57bff', dur: 6 },
- slow:    { icon: '❄️', short: 'Yavaş',   label: 'ZAMAN YAVAŞLADI!', col: '#7dd3ff', dur: 5 },
- shield:  { icon: '🛡️', short: 'Kalkan',  label: 'SÜPER KALKAN!',    col: '#62ffe8', dur: 4.5 },
- heal:    { icon: '♥',  short: 'Tamir',   label: 'TAMİR +1 ♥',       col: '#5dff9e', dur: 0 }
+ beam:    { icon: '🔆', short: 'Işın',   label: 'IŞIN SİLAHI!',     col: '#4dfcff', dur: 5 },
+ flame:   { icon: '☄️', short: 'Alev',   label: 'ALEV SİLAHI!',     col: '#ff6a2b', dur: 6 },
+ spread:  { icon: '⚡', short: 'Lazer',  label: 'ÇİFT LAZER!',      label3: 'ÜÇLÜ LAZER!', col: '#56f6ff', dur: 7.5 },
+ rapid:   { icon: '🔥', short: 'Hızlı',  label: 'HIZLI ATEŞ!',      col: '#ffaa33', dur: 6.5 },
+ missile: { icon: '🚀', short: 'Füze',   label: 'GÜDÜMLÜ FÜZE!',    col: '#d57bff', dur: 6 },
+ slow:    { icon: '❄️', short: 'Yavaş',  label: 'ZAMAN YAVAŞLADI!', col: '#7dd3ff', dur: 5 },
+ shield:  { icon: '🛡️', short: 'Kalkan', label: 'SÜPER KALKAN!',    col: '#62ffe8', dur: 4.5 },
+ heal:    { icon: '♥',  short: 'Tamir',  label: 'TAMİR +1 ♥',       col: '#5dff9e', dur: 0 }
 }
 
 const TIMED_BUFFS = ['beam', 'flame', 'spread', 'rapid', 'missile', 'slow']
@@ -69,7 +74,7 @@ function addRing(x, y, col, maxR = 65) {
  rings.push({ x, y, col, r: 8, maxR, life: 0.36, maxLife: 0.36 })
 }
 function addFloat(x, y, text, col = '#fff', size = 14) {
- floats.push({ x, y, text, col, size, life: 0.9, maxLife: 0.9 })
+ floats.push({ x, y, text, col, size, life: 0.95, maxLife: 0.95 })
 }
 function addShake(amount) {
  shake = Math.max(shake, amount)
@@ -87,13 +92,104 @@ $('sound').onclick = () => {
 }
 syncSoundBtn()
 
-// --- Stage selector ---
-function stage() {
- $('track').textContent = meta.tracks[level]
- $('stage').textContent = '0' + (level + 1) + ' / 04 · ' + meta.diffs[level]
+// --- Procedural Level Selector & Level Picker Modal ---
+function currentHomeCfg() {
+ return selectedMode === 'endless' ? OrbitLevels.getEndless(1) : OrbitLevels.get(selectedLevel)
 }
-$('prev').onclick = () => { level = (level + 3) % 4; stage() }
-$('next').onclick = () => { level = (level + 1) % 4; stage() }
+
+function stage() {
+ const maxLv = Math.max(1, profile?.maxLevel || 1)
+ if (selectedLevel > maxLv) selectedLevel = maxLv
+ if (selectedMode === 'endless') {
+  $('stage').textContent = 'SONSUZ MOD · REKOR ' + (profile?.endlessBest || 0)
+  $('track').textContent = '∞ Sonsuz Uzay'
+ } else {
+  const cfg = OrbitLevels.get(selectedLevel)
+  $('stage').textContent = `BÖLÜM ${String(cfg.level).padStart(2, '0')} · ${cfg.tag}`
+  $('track').textContent = cfg.isAnomaly ? `⚡ ${cfg.anomaly.name}` : cfg.sectorName
+ }
+}
+
+window.onProfileReady = () => {
+ if (!syncedInitialLevel && profile) {
+  syncedInitialLevel = true
+  selectedLevel = Math.max(1, profile.maxLevel || 1)
+ }
+ stage()
+}
+
+$('prev').onclick = () => {
+ const maxLv = Math.max(1, profile?.maxLevel || 1)
+ if (selectedMode === 'endless') {
+  selectedMode = 'campaign'
+  selectedLevel = maxLv
+ } else if (selectedLevel > 1) {
+  selectedLevel--
+ } else {
+  selectedMode = 'endless'
+ }
+ stage()
+}
+
+$('next').onclick = () => {
+ const maxLv = Math.max(1, profile?.maxLevel || 1)
+ if (selectedMode === 'endless') {
+  selectedMode = 'campaign'
+  selectedLevel = 1
+ } else if (selectedLevel < maxLv) {
+  selectedLevel++
+ } else {
+  selectedMode = 'endless'
+ }
+ stage()
+}
+
+function openLevelPicker() {
+ if (!ready) return
+ const maxLv = Math.max(1, profile.maxLevel || 1)
+ modal('Bölüm Seç (1–' + OrbitLevels.MAX_LEVEL + ')')
+
+ const endBtn = add('∞  Sonsuz Uzay Modu  ·  Rekor: ' + (profile.endlessBest || 0), () => {
+  selectedMode = 'endless'
+  stage()
+  $('panel').close()
+ }, selectedMode === 'endless' ? 'cta' : '')
+ endBtn.style.marginBottom = '10px'
+
+ const maxSectorShown = Math.min(Math.ceil(OrbitLevels.MAX_LEVEL / 10), Math.ceil(maxLv / 10) + 1)
+ for (let s = 0; s < maxSectorShown; s++) {
+  const firstLv = s * 10 + 1
+  const sample = OrbitLevels.get(firstLv)
+  const head = document.createElement('div')
+  head.className = 'lvl-sector-head'
+  head.innerHTML = `<span>SEKTÖR ${s + 1} · ${sample.sectorName}</span><span>${sample.mechanic}</span>`
+  $('content').append(head)
+
+  const grid = document.createElement('div')
+  grid.className = 'lvl-grid'
+  for (let i = 0; i < 10; i++) {
+   const lv = firstLv + i
+   if (lv > OrbitLevels.MAX_LEVEL) break
+   const locked = lv > maxLv
+   const isBoss = (i === 9)
+   const b = document.createElement('button')
+   b.className = 'lvl-btn' + (isBoss ? ' boss' : '') + (locked ? ' locked' : '') + (selectedMode === 'campaign' && selectedLevel === lv ? ' cur' : '')
+   b.textContent = isBoss ? '⚡' + lv : String(lv)
+   b.disabled = locked
+   b.onclick = () => {
+    selectedMode = 'campaign'
+    selectedLevel = lv
+    stage()
+    $('panel').close()
+   }
+   grid.append(b)
+  }
+  $('content').append(grid)
+ }
+}
+
+$('route-pick').onclick = openLevelPicker
+$('route-pick').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openLevelPicker() } }
 stage()
 
 // --- Views & Lifecycle ---
@@ -104,7 +200,10 @@ function view(m) {
  $('panel').close()
  $('home').hidden = $('nav').hidden = m !== 'home'
  $('controls').hidden = $('hud').hidden = $('buffs').hidden = m !== 'play'
- if (m !== 'play') $('distance').classList.remove('boss-mode')
+ if (m !== 'play') {
+  $('distance').classList.remove('boss-mode')
+  $('anomaly-banner').hidden = true
+ }
 }
 
 function getStats() {
@@ -119,11 +218,22 @@ function getStats() {
  }
 }
 
+function applyAnomalyBanner(cfg) {
+ const el = $('anomaly-banner')
+ if (cfg.anomaly) {
+  el.textContent = `⚡ ${cfg.anomaly.name} · ${cfg.anomaly.desc}`
+  el.hidden = false
+ } else {
+  el.hidden = true
+ }
+}
+
 function start() {
  if (!ready) return toast('Hesabın hazırlanıyor…')
  window.OrbitAudio?.unlock()
  const st = getStats()
- const endless = level === 3
+ const endless = selectedMode === 'endless'
+ const cfg = endless ? OrbitLevels.getEndless(1) : OrbitLevels.get(selectedLevel)
  t = 0
  fx = []
  floats = []
@@ -132,6 +242,7 @@ function start() {
  shake = 0
  lastMult = 1
  run = {
+  cfg,
   score: 0,
   power: 1,
   active: 0,
@@ -139,12 +250,14 @@ function start() {
   coins: 0,
   endless,
   wave: 1,
+  waveStart: 0,
   x: 0,
   bank: 0,
   hp: st.maxHp,
   maxHp: st.maxHp,
   safe: 0,
   leakGrace: 0,
+  dropCd: 0,
   bottomFlash: 0,
   stats: st,
   rocks: [],
@@ -155,15 +268,13 @@ function start() {
   pickups: [],
   boss: null,
   bossDone: false,
-  nextBossAt: endless ? 46 : 0,
   next: 0.85,
-  nextPickup: rand(8.5, 13.5),
-  dropCd: 0,
+  nextPickup: rand(8.5, 13.5) / cfg.pickupMul,
   fire: 0.2,
   flameTick: 0,
   beamTick: 0,
   missileTick: 0,
-  span: endless ? 46 : 38 + level * 10,
+  span: cfg.span,
   combo: 0,
   maxCombo: 0,
   comboTimer: 0,
@@ -175,28 +286,32 @@ function start() {
    missile: { t: 0, max: POWER_META.missile.dur },
    slow: { t: 0, max: POWER_META.slow.dur }
   },
-  label: meta.tracks[level]
+  label: endless ? 'Dalga 1' : `Bölüm ${cfg.level}`
  }
  $('combo').hidden = true
  $('buffs').replaceChildren()
  lastBuffDom = ''
  view('play')
+ applyAnomalyBanner(cfg)
+ addFloat(W / 2, H * 0.34, cfg.banner, cfg.isAnomaly ? '#ff8aa4' : '#72efff', 18)
 }
 $('start').onclick = start
 
 function finish(win) {
  if (mode !== 'play') return
- const score = Math.floor(run.score + (win ? 500 + level * 150 : 0))
- const gold = run.coins + Math.floor(score / 150) + (win ? 30 + level * 10 : 0)
+ const cfg = run.cfg
+ const lvBonus = cfg.isAnomaly ? 650 : 320 + cfg.sector * 60
+ const score = Math.floor(run.score + (win ? lvBonus : 0))
+ const gold = run.coins + Math.floor(score / 150) + (win ? (cfg.isAnomaly ? 45 : 18 + cfg.sector * 4) : 0)
  const record = score > profile.best
- const trackLabel = run.endless ? 'Sonsuz · Dalga ' + run.wave : meta.tracks[level]
- commit({ type: 'run', score, gold, win, endless: run.endless })
+ const trackLabel = run.endless ? 'Sonsuz · Dalga ' + run.wave : `Bölüm ${cfg.level} · ${cfg.sectorName}`
+ commit({ type: 'run', score, gold, win, endless: run.endless, level: run.endless ? 0 : cfg.level })
  OrbitBoard.submit(score, trackLabel)
  if (win) window.OrbitAudio?.win()
  else window.OrbitAudio?.lose()
  view('result')
 
- modal(win ? 'Gezegene ulaştın!' : (run.endless ? 'Uçuş tamamlandı' : 'Gemi hasar aldı'), true)
+ modal(win ? (cfg.isAnomaly ? 'Anomali Aşıldı!' : `Bölüm ${cfg.level} Tamam!`) : (run.endless ? 'Uçuş tamamlandı' : 'Gemi hasar aldı'), true)
  if (record) add('🏆 Yeni kişisel rekor!').style.color = '#ffdc57'
 
  const grid = document.createElement('div')
@@ -208,10 +323,17 @@ function finish(win) {
  $('content').append(grid)
 
  add(trackLabel + (run.endless ? '' : ' · %' + Math.floor(clamp(run.progress, 0, 1) * 100) + ' tamamlandı'))
- if (win && level < 3) add('Sonraki parkur', () => { level++; stage(); start() }, 'cta')
- add('Yeniden oyna', start, win && level < 3 ? '' : 'cta')
+ const hasNext = win && !run.endless && cfg.level < OrbitLevels.MAX_LEVEL
+ if (hasNext) {
+  add(`Sonraki bölüm (Bölüm ${cfg.level + 1})`, () => {
+   selectedLevel = cfg.level + 1
+   stage()
+   start()
+  }, 'cta')
+ }
+ add('Yeniden oyna', start, hasNext ? '' : 'cta')
  add('Hangar', () => { view('home'); openHangar('upgrades') })
- add('Skor Tablosu', () => { view('home'); openLeaderboard() })
+ add('Bölüm Seç', () => { view('home'); openLevelPicker() })
  add('Ana menü', () => view('home'))
 }
 
@@ -219,7 +341,7 @@ function pause() {
  if (mode !== 'play') return
  view('paused')
  modal('Mola', true)
- add('Devam et', () => view('play'), 'cta')
+ add('Devam et', () => { view('play'); applyAnomalyBanner(run.cfg) }, 'cta')
  add('Yeniden başla', start)
  add('Ana menü', () => view('home'))
 }
@@ -227,7 +349,7 @@ $('pause').onclick = pause
 $('panel').oncancel = e => {
  if ($('close').hidden) {
   e.preventDefault()
-  if (mode === 'paused') view('play')
+  if (mode === 'paused') { view('play'); applyAnomalyBanner(run.cfg) }
  }
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause() })
@@ -342,12 +464,13 @@ function pickRandomPowerKind() {
 
 function spawnPickupAt(x, y) {
  const kind = pickRandomPowerKind()
- run.pickups.push({ x: clamp(x, -0.86, 0.86), y, kind, vy: 82, spin: 0 })
+ run.pickups.push({ x: clamp(x, -0.86, 0.86), y, kind, vy: 84, spin: 0 })
 }
 
 function maybeDropPickup(x, y, chance) {
  if (run.dropCd > 0) return
- if (Math.random() <= chance) {
+ const mul = run.cfg?.pickupMul || 1
+ if (Math.random() <= chance * mul) {
   run.dropCd = 2.6
   spawnPickupAt(x, y)
  }
@@ -355,23 +478,22 @@ function maybeDropPickup(x, y, chance) {
 
 function spawnBoss() {
  const a = run
- const tier = a.endless ? a.wave : level + 1
- const maxHp = a.endless ? 36 + tier * 16 : [30, 44, 60][level]
- const col = ['#57bfff', '#57ffd9', '#ff5575', '#c77dff'][a.endless ? (tier % 4) : level]
+ const Bdef = a.cfg.boss
+ if (!Bdef) return
  a.boss = {
-  name: a.endless ? meta.bossNames[3] + ' Mk.' + tier : meta.bossNames[level],
+  name: Bdef.name,
   x: 0,
   y: -70,
   targetY: Math.max(105, H * 0.2),
   r: 44,
-  hp: maxHp,
-  maxHp,
-  dx: 0.34 + tier * 0.05,
-  fire: 1.6,
+  hp: Bdef.hp,
+  maxHp: Bdef.hp,
+  dx: 0.34 + Math.min(0.4, Bdef.tier * 0.045),
+  fire: 1.5,
   pattern: 0,
   flash: 0,
-  col,
-  tier
+  col: Bdef.col,
+  tier: Bdef.tier
  }
  window.OrbitAudio?.bossWarn()
  addShake(7)
@@ -382,43 +504,55 @@ function activeOffenseCount(a) {
  return Number(a.buffs.beam.t > 0) + Number(a.buffs.flame.t > 0) + Number(a.buffs.spread.t > 0) + Number(a.buffs.rapid.t > 0) + Number(a.buffs.missile.t > 0)
 }
 
+function pickWeightedKind(w) {
+ const total = (w.rock || 0) + (w.heavy || 0) + (w.split || 0) + (w.drone || 0)
+ let r = Math.random() * total
+ if ((r -= (w.drone || 0)) < 0) return 'drone'
+ if ((r -= (w.split || 0)) < 0) return 'split'
+ if ((r -= (w.heavy || 0)) < 0) return 'heavy'
+ return 'rock'
+}
+
 function spawnWave() {
- const a = run
- const diff = a.endless ? Math.min(3.4, 0.5 + t / 34) : level
+ const a = run, cfg = a.cfg
  const off = activeOffenseCount(a)
- const ramp = Math.min(0.095, t * 0.0018)
- const speedBoost = 1 + Math.min(0.28, off * 0.08)
- // Balanced cadence that accelerates as time passes and when powered up
- a.next = Math.max(0.4, (rand(0.82, 1.18) - diff * 0.11 - Math.min(0.18, t * 0.0025)) / (1 + off * 0.16))
- const count = 1 + Math.floor(rand(0, 1.8 + diff * 0.3 + Math.min(0.75, t / 36) + off * 0.22))
+ const localT = t - a.waveStart
+ const ramp = Math.min(0.08, localT * 0.0016)
+ const anomBoost = cfg.anomaly?.id === 'overdrive' ? 1.2 : 1
+ const speedBoost = cfg.speedMul * anomBoost * (1 + Math.min(0.28, off * 0.08))
+
+ a.next = Math.max(0.38, (cfg.spawnInterval * rand(0.84, 1.16) - Math.min(0.14, localT * 0.002)) / (1 + off * 0.16))
+ const count = 1 + Math.floor(rand(0, cfg.countFactor + Math.min(0.55, localT / 40) + off * 0.22))
  const lanes = [-0.85, -0.43, 0, 0.43, 0.85]
 
  for (let j = 0; j < count; j++) {
   if (!lanes.length) break
   const x = lanes.splice(Math.floor(rand(0, lanes.length)), 1)[0]
-  const roll = Math.random()
-  if (roll < 0.12 + diff * 0.04) {
-   // Enemy drone
-   const hp = diff >= 2 ? 3 : 2
+  const kind = pickWeightedKind(cfg.weights)
+  const phase = rand(0, TAU)
+  if (kind === 'drone') {
    a.rocks.push({
-    x, y: -36, r: 22, kind: 'drone', hp, maxHp: hp,
-    dx: rand(-0.3, 0.3), spin: 0, v: (rand(0.13, 0.175) + diff * 0.018 + ramp * 0.7) * speedBoost,
-    fire: rand(1.1, 1.9), flash: 0
+    x, y: -36, r: 22, kind: 'drone', hp: cfg.droneHp, maxHp: cfg.droneHp,
+    dx: rand(-0.3, 0.3), spin: 0, v: (rand(0.13, 0.17) + ramp * 0.7) * speedBoost,
+    fire: rand(1.1, 1.9), flash: 0, phase
    })
-  } else if (roll < 0.26 + diff * 0.045) {
-   // Splitting asteroid
+  } else if (kind === 'split') {
    a.rocks.push({
     x, y: -36, r: 25, kind: 'split', hp: 2, maxHp: 2,
-    dx: rand(-0.24, 0.24), spin: rand(-1.9, 1.9), v: (rand(0.155, 0.205) + diff * 0.022 + ramp * 0.85) * speedBoost, flash: 0
+    dx: rand(-0.24, 0.24), spin: rand(-1.9, 1.9), v: (rand(0.15, 0.2) + ramp * 0.85) * speedBoost,
+    flash: 0, phase
+   })
+  } else if (kind === 'heavy') {
+   a.rocks.push({
+    x, y: -36, r: 30, kind: 'heavy', hp: cfg.heavyHp, maxHp: cfg.heavyHp,
+    dx: rand(-0.24, 0.24), spin: rand(-1.8, 1.8), v: (rand(0.135, 0.175) + ramp * 0.75) * speedBoost,
+    flash: 0, phase
    })
   } else {
-   const heavy = Math.random() < 0.24 + diff * 0.08
-   const hp = heavy ? (diff >= 2 ? 4 : 3) : 1
    a.rocks.push({
-    x, y: -36, r: heavy ? 30 : 20, kind: heavy ? 'heavy' : 'rock', hp, maxHp: hp,
-    dx: rand(-0.26, 0.26), spin: rand(-2.1, 2.1),
-    v: ((heavy ? rand(0.135, 0.18) : rand(0.165, 0.225)) + diff * 0.024 + ramp * (heavy ? 0.75 : 1)) * speedBoost,
-    flash: 0
+    x, y: -36, r: 20, kind: 'rock', hp: 1, maxHp: 1,
+    dx: rand(-0.26, 0.26), spin: rand(-2.1, 2.1), v: (rand(0.165, 0.22) + ramp) * speedBoost,
+    flash: 0, phase
    })
   }
  }
@@ -445,7 +579,7 @@ function damageRock(a, b, dmg, hitX, hitY) {
    for (const dir of [-1, 1]) {
     a.rocks.push({
      x: clamp(b.x + dir * 0.08, -0.9, 0.9), y: b.y, r: 14, kind: 'rock', hp: 1, maxHp: 1,
-     dx: dir * rand(0.26, 0.42), spin: dir * 3.5, v: b.v * 1.15, flash: 0
+     dx: dir * rand(0.26, 0.42), spin: dir * 3.5, v: b.v * 1.15, flash: 0, phase: rand(0, TAU)
     })
    }
    maybeDropPickup(b.x, b.y, 0.11)
@@ -468,7 +602,7 @@ function damageBoss(a, dmg, hitX, hitY) {
  burst(hitX, hitY, B.col, 5, 100)
  if (B.hp <= 0) {
   const bx = sx(B.x)
-  const bonus = 450 + B.tier * 180
+  const bonus = 450 + B.tier * 160
   const bonusGold = 25 + B.tier * 10
   a.score += bonus
   a.coins += bonusGold
@@ -484,7 +618,11 @@ function damageBoss(a, dmg, hitX, hitY) {
   a.boss = null
   if (a.endless) {
    a.wave++
-   a.nextBossAt = t + 46
+   a.waveStart = t
+   a.cfg = OrbitLevels.getEndless(a.wave)
+   a.span = a.cfg.span
+   applyAnomalyBanner(a.cfg)
+   addFloat(W / 2, H * 0.34, a.cfg.banner, a.cfg.isAnomaly ? '#ff8aa4' : '#72efff', 18)
    if (a.hp < a.maxHp) { a.hp++; addFloat(sx(a.x), shipY() - 40, 'DALGA TAMİRİ +1 ♥', '#5dff9e', 15) }
   } else {
    a.bossDone = true
@@ -493,15 +631,27 @@ function damageBoss(a, dmg, hitX, hitY) {
  }
 }
 
+// --- Anomaly Helpers ---
+function getGravityWells() {
+ return [
+  { x: W * (0.3 + Math.sin(clock * 0.7) * 0.08), y: H * (0.34 + Math.cos(clock * 0.9) * 0.06), r: 22 },
+  { x: W * (0.7 - Math.sin(clock * 0.7) * 0.08), y: H * (0.44 - Math.cos(clock * 0.9) * 0.06), r: 22 }
+ ]
+}
+function getMovingPlanet() {
+ return { x: W * (0.5 + Math.sin(clock * 0.55) * 0.32), y: H * (0.38 + Math.sin(clock * 1.1) * 0.04), r: 40 }
+}
+
 // --- Update ---
 function update(dt) {
- const a = run, y = shipY(), st = a.stats
+ const a = run, cfg = a.cfg, y = shipY(), st = a.stats
  const prev = a.x
  a.x = steer(a.x, dt, 550 / widthLimit())
  a.bank += (clamp((a.x - prev) * 20, -0.36, 0.36) - a.bank) * dt * 9
 
  const shipPx = sx(a.x)
  const timeScale = a.buffs.slow.t > 0 ? 0.42 : 1
+ const anomId = cfg.anomaly?.id || null
 
  // Engine exhaust trail
  if (Math.random() < 0.7) {
@@ -530,7 +680,6 @@ function update(dt) {
   if (a.comboTimer <= 0) { a.combo = 0; lastMult = 1 }
  }
 
- // Tick timed buffs
  for (const k of TIMED_BUFFS) {
   if (a.buffs[k].t > 0) {
    a.buffs[k].t = Math.max(0, a.buffs[k].t - dt)
@@ -538,29 +687,36 @@ function update(dt) {
   }
  }
 
- // Random falling power-ups from the top!
+ // Random falling power-ups from the top
  if (a.nextPickup <= 0) {
-  a.nextPickup = rand(10.5, 16.5)
+  const overMul = anomId === 'overdrive' ? 0.75 : 1
+  a.nextPickup = (rand(10.5, 16.5) / cfg.pickupMul) * overMul
   spawnPickupAt(rand(-0.82, 0.82), -26)
  }
 
- // Progress & Boss trigger
+ // Progress, Boss, or Stage Completion
+ const elapsed = t - a.waveStart
  if (a.endless) {
   if (!a.boss) {
-   const seg = 46
-   const elapsed = t - (a.nextBossAt - seg)
-   a.progress = clamp(elapsed / seg, 0, 1)
-   a.label = 'Dalga ' + a.wave + ' · ' + Math.ceil(Math.max(0, a.nextBossAt - t)) + ' sn'
-   if (t >= a.nextBossAt) spawnBoss()
+   a.progress = clamp(elapsed / a.span, 0, 1)
+   a.label = `Dalga ${a.wave} · ${Math.ceil(Math.max(0, a.span - elapsed))} sn`
+   if (elapsed >= a.span) spawnBoss()
   } else {
    a.progress = clamp(a.boss.hp / a.boss.maxHp, 0, 1)
    a.label = '⚠ ' + a.boss.name
   }
  } else {
   if (!a.boss && !a.bossDone) {
-   a.progress = clamp(t / a.span, 0, 1)
-   a.label = meta.tracks[level] + ' · ' + Math.ceil(Math.max(0, a.span - t)) + ' sn'
-   if (t >= a.span) spawnBoss()
+   a.progress = clamp(elapsed / a.span, 0, 1)
+   a.label = `Bölüm ${cfg.level} · ${Math.ceil(Math.max(0, a.span - elapsed))} sn`
+   if (elapsed >= a.span) {
+    if (cfg.boss) spawnBoss()
+    else {
+     a.bossDone = true
+     finish(true)
+     return
+    }
+   }
   } else if (a.boss) {
    a.progress = clamp(a.boss.hp / a.boss.maxHp, 0, 1)
    a.label = '⚠ ' + a.boss.name
@@ -568,40 +724,27 @@ function update(dt) {
  }
 
  // --- WEAPONS ---
- // 1) Continuous Beam Weapon (Işın Silahı - 5s)
  if (a.buffs.beam.t > 0 && a.beamTick <= 0) {
   a.beamTick = 0.085
   window.OrbitAudio?.beam()
   const beamHalfW = 20
   for (const b of a.rocks) {
    if (b.dead || b.y > y - 10) continue
-   if (Math.abs(sx(b.x) - shipPx) < b.r + beamHalfW) {
-    damageRock(a, b, 1, sx(b.x), b.y)
-   }
+   if (Math.abs(sx(b.x) - shipPx) < b.r + beamHalfW) damageRock(a, b, 1, sx(b.x), b.y)
   }
   if (a.boss && Math.abs(sx(a.boss.x) - shipPx) < a.boss.r + beamHalfW) {
    damageBoss(a, 1, shipPx, a.boss.y + a.boss.r * 0.6)
   }
  }
 
- // 2) Flame Weapon (Alev Silahı - 7s)
  if (a.buffs.flame.t > 0 && a.flameTick <= 0) {
   a.flameTick = a.buffs.rapid.t > 0 ? 0.065 : 0.095
   window.OrbitAudio?.flame()
   for (let i = 0; i < 2; i++) {
-   a.flames.push({
-    x: shipPx + rand(-10, 10),
-    y: y - 34,
-    vx: rand(-95, 95),
-    vy: rand(-520, -400),
-    r: rand(12, 19),
-    life: 0.46,
-    maxLife: 0.46
-   })
+   a.flames.push({ x: shipPx + rand(-10, 10), y: y - 34, vx: rand(-95, 95), vy: rand(-520, -400), r: rand(12, 19), life: 0.46, maxLife: 0.46 })
   }
  }
 
- // 3) Homing Missiles (Güdümlü Füze - 7s)
  if (a.buffs.missile.t > 0 && a.missileTick <= 0) {
   a.missileTick = a.buffs.rapid.t > 0 ? 0.42 : 0.6
   window.OrbitAudio?.missile()
@@ -609,9 +752,9 @@ function update(dt) {
   a.missiles.push({ x: shipPx + 14, y: y - 24, vx: 70, vy: -260, life: 3.2 })
  }
 
- // 4) Standard / Spread / Rapid Lasers
  if (a.fire <= 0) {
-  const rate = a.buffs.rapid.t > 0 ? st.fireRate * 0.54 : st.fireRate
+  const overFire = anomId === 'overdrive' ? 0.78 : 1
+  const rate = (a.buffs.rapid.t > 0 ? st.fireRate * 0.54 : st.fireRate) * overFire
   a.fire = rate
   const sp = a.buffs.spread.t > 0 ? a.buffs.spread.lv : 0
   if (a.buffs.beam.t <= 0 && a.buffs.flame.t <= 0) window.OrbitAudio?.laser(sp > 0)
@@ -627,18 +770,17 @@ function update(dt) {
   }
  }
 
- // Spawn normal waves when no boss is active
- if (!a.boss && !a.bossDone && a.next <= 0 && (a.endless || t < a.span - 2)) {
+ if (!a.boss && !a.bossDone && a.next <= 0 && (a.endless || elapsed < a.span - 2)) {
   spawnWave()
  }
 
- // Update player laser shots
+ // Update player shots
  for (const s of a.shots) {
   s.y += s.vy * dt
   s.x += s.vx * dt
  }
 
- // Update flame particles
+ // Update flames
  for (const fl of a.flames) {
   fl.x += fl.vx * dt
   fl.y += fl.vy * dt
@@ -663,15 +805,11 @@ function update(dt) {
  for (const m of a.missiles) {
   m.life -= dt
   if (m.life <= 0) { m.dead = true; continue }
-  // Find nearest target
   let tx = null, ty = null, bestD = 99999
-  if (a.boss) {
-   tx = sx(a.boss.x); ty = a.boss.y; bestD = Math.hypot(tx - m.x, ty - m.y)
-  }
+  if (a.boss) { tx = sx(a.boss.x); ty = a.boss.y; bestD = Math.hypot(tx - m.x, ty - m.y) }
   for (const b of a.rocks) {
    if (b.dead || b.y < 0) continue
-   const bx = sx(b.x)
-   const d = Math.hypot(bx - m.x, b.y - m.y)
+   const bx = sx(b.x), d = Math.hypot(bx - m.x, b.y - m.y)
    if (d < bestD) { bestD = d; tx = bx; ty = b.y }
   }
   if (tx != null) {
@@ -682,7 +820,6 @@ function update(dt) {
   m.x += m.vx * dt
   m.y += m.vy * dt
   if (Math.random() < 0.65) trails.push({ x: m.x, y: m.y + 4, r: 3.2, life: 0.2, col: '#d57bff' })
-
   for (const b of a.rocks) {
    if (b.dead) continue
    if (Math.hypot(sx(b.x) - m.x, b.y - m.y) < b.r + 14) {
@@ -712,16 +849,13 @@ function update(dt) {
    B.fire -= dt * timeScale
    if (B.fire <= 0) {
     B.pattern = (B.pattern + 1) % 3
-    B.fire = Math.max(0.9, 1.65 - B.tier * 0.14)
-    const bx = sx(B.x)
-    const spd = 205 + B.tier * 16
+    B.fire = Math.max(0.85, 1.6 - Math.min(0.65, B.tier * 0.1))
+    const bx = sx(B.x), spd = 210 + Math.min(110, B.tier * 14)
     if (B.pattern === 0) {
      const dx = shipPx - bx, dy = y - B.y, len = Math.hypot(dx, dy) || 1
      a.eShots.push({ x: bx, y: B.y + 24, vx: (dx / len) * spd, vy: (dy / len) * spd, r: 7 })
     } else if (B.pattern === 1) {
-     for (const ang of [-0.32, 0, 0.32]) {
-      a.eShots.push({ x: bx, y: B.y + 24, vx: Math.sin(ang) * spd, vy: Math.cos(ang) * spd, r: 7 })
-     }
+     for (const ang of [-0.32, 0, 0.32]) a.eShots.push({ x: bx, y: B.y + 24, vx: Math.sin(ang) * spd, vy: Math.cos(ang) * spd, r: 7 })
     } else {
      a.eShots.push({ x: bx - 28, y: B.y + 18, vx: 0, vy: spd + 15, r: 7 })
      a.eShots.push({ x: bx + 28, y: B.y + 18, vx: 0, vy: spd + 15, r: 7 })
@@ -745,21 +879,48 @@ function update(dt) {
   es.y += es.vy * dt * timeScale
   if (Math.hypot(es.x - shipPx, es.y - y) < es.r + 16) {
    es.dead = true
-   if (a.active > 0) {
-    a.score += 20
-    burst(es.x, es.y, '#62ffe8', 8, 120)
-   } else {
-    hurtShip(a, y)
-   }
+   if (a.active > 0) { a.score += 20; burst(es.x, es.y, '#62ffe8', 8, 120) }
+   else hurtShip(a, y)
   }
  }
+
+ // Anomaly field references for this frame
+ const wells = anomId === 'gravity_well' ? getGravityWells() : null
+ const mPlanet = anomId === 'moving_planet' ? getMovingPlanet() : null
+ const wind = anomId === 'solar_wind' ? Math.sin(clock * 1.15) * 0.44 : 0
 
  // Update rocks & drones
  for (const b of a.rocks) {
   if (b.dead) continue
   b.flash = Math.max(0, (b.flash || 0) - dt * 8)
-  b.y += b.v * H * dt * timeScale
-  b.x += b.dx * dt * timeScale
+
+  // Low-gravity wave oscillation vs standard descent
+  const vyMul = anomId === 'low_gravity' ? (0.65 + Math.sin(clock * 3.1 + (b.phase || 0)) * 0.48) : 1
+  b.y += b.v * H * dt * timeScale * vyMul
+  b.x += (b.dx + wind) * dt * timeScale
+
+  // Gravity wells pull meteors laterally
+  if (wells) {
+   const bx = sx(b.x)
+   for (const wl of wells) {
+    const dx = wl.x - bx, dy = wl.y - b.y, d = Math.hypot(dx, dy)
+    if (d < 170 && d > 18) {
+     b.dx += Math.sign(dx) * (1 - d / 170) * 0.9 * dt
+     b.dx = clamp(b.dx, -0.75, 0.75)
+    }
+   }
+  }
+
+  // Moving planetoid deflects meteors around it
+  if (mPlanet) {
+   const bx = sx(b.x)
+   const dx = bx - mPlanet.x, dy = b.y - mPlanet.y, d = Math.hypot(dx, dy)
+   if (d < mPlanet.r + b.r + 4 && d > 1) {
+    b.dx = Math.sign(dx || 1) * Math.max(0.35, Math.abs(b.dx))
+    b.x += (dx / d) * (6 / widthLimit())
+   }
+  }
+
   if (Math.abs(b.x) > 0.94) b.dx = -Math.sign(b.x) * Math.abs(b.dx)
 
   // Drone shoots plasma
@@ -767,11 +928,10 @@ function update(dt) {
    b.fire -= dt * timeScale
    if (b.fire <= 0) {
     b.fire = rand(1.5, 2.3)
-    a.eShots.push({ x: sx(b.x), y: b.y + 18, vx: 0, vy: 230 + level * 20, r: 6 })
+    a.eShots.push({ x: sx(b.x), y: b.y + 18, vx: 0, vy: 225 + Math.min(90, cfg.sector * 12), r: 6 })
    }
   }
 
-  // Player laser collisions
   for (const s of a.shots) {
    if (s.dead || Math.abs(sx(s.x) - sx(b.x)) > b.r + 5 || Math.abs(b.y - s.y) > b.r + 12) continue
    s.dead = true
@@ -779,7 +939,6 @@ function update(dt) {
    if (b.dead) break
   }
 
-  // Ship collision
   if (!b.dead && Math.abs(shipPx - sx(b.x)) < b.r + 16 && Math.abs(b.y - y) < b.r + 20) {
    const bx = sx(b.x)
    if (a.active > 0) {
@@ -793,7 +952,6 @@ function update(dt) {
    b.dead = true
   }
 
-  // Meteor reaches bottom -> lose HP!
   if (!b.dead && b.y >= H + 10) {
    b.dead = true
    meteorLeaked(a, sx(b.x))
@@ -830,14 +988,8 @@ function update(dt) {
     a.active = Math.max(a.active, pm.dur)
     addFloat(sx(p.x), p.y - 10, pm.label, pm.col, 15)
    } else if (p.kind === 'heal') {
-    if (a.hp < a.maxHp) {
-     a.hp++
-     addFloat(sx(p.x), p.y - 10, pm.label, pm.col, 15)
-    } else {
-     a.score += 150
-     a.coins += 5
-     addFloat(sx(p.x), p.y - 10, '+150 & +5●', pm.col, 15)
-    }
+    if (a.hp < a.maxHp) { a.hp++; addFloat(sx(p.x), p.y - 10, pm.label, pm.col, 15) }
+    else { a.score += 150; a.coins += 5; addFloat(sx(p.x), p.y - 10, '+150 & +5●', pm.col, 15) }
    } else if (a.buffs[p.kind]) {
     a.buffs[p.kind].t = pm.dur
     addFloat(sx(p.x), p.y - 10, pm.label, pm.col, 15)
@@ -931,16 +1083,12 @@ function drawHexShield(x, y, r) {
 function drawBeam(x, y) {
  const pulse = 1 + Math.sin(clock * 45) * 0.16
  c.save()
- // Outer glow beam
  c.fillStyle = '#4dfcff33'
  c.fillRect(x - 20 * pulse, 0, 40 * pulse, y - 34)
- // Mid beam
  c.fillStyle = '#56f6ffaa'
  c.fillRect(x - 10 * pulse, 0, 20 * pulse, y - 34)
- // Core white beam
  c.fillStyle = '#ffffff'
  c.fillRect(x - 4 * pulse, 0, 8 * pulse, y - 34)
- // Muzzle flash
  glow(x, y - 36, 36 * pulse, '#4dfcffcc')
  disc(x, y - 36, 9 * pulse, '#ffffff')
  c.restore()
@@ -998,18 +1146,55 @@ function drawBoss(B) {
  c.restore()
 }
 
+function drawAnomalyEffects(anomId) {
+ if (!anomId) return
+ if (anomId === 'gravity_well') {
+  for (const wl of getGravityWells()) {
+   glow(wl.x, wl.y, 75, '#a63dff55')
+   c.save()
+   c.translate(wl.x, wl.y)
+   c.rotate(clock * 2.5)
+   c.strokeStyle = '#d49bffaa'
+   c.lineWidth = 2
+   c.setLineDash([8, 6])
+   c.beginPath(); c.arc(0, 0, 36 + Math.sin(clock * 5) * 4, 0, TAU); c.stroke()
+   disc(0, 0, 11, '#120526')
+   c.strokeStyle = '#e5b8ff'
+   c.setLineDash([])
+   c.beginPath(); c.arc(0, 0, 11, 0, TAU); c.stroke()
+   c.restore()
+  }
+ } else if (anomId === 'solar_wind') {
+  const dir = Math.sign(Math.sin(clock * 1.15) || 1)
+  c.save()
+  c.strokeStyle = '#ffae4244'
+  c.lineWidth = 2
+  for (let i = 0; i < 8; i++) {
+   const py = ((i * 87 + clock * 40) % H)
+   const px = ((i * 173 + clock * 260 * dir) % (W + 120) + (W + 120)) % (W + 120) - 60
+   c.beginPath(); c.moveTo(px, py); c.lineTo(px + dir * 56, py); c.stroke()
+  }
+  c.restore()
+ } else if (anomId === 'moving_planet') {
+  const mp = getMovingPlanet()
+  planet(mp.x, mp.y, mp.r, '#57ffd9')
+ } else if (anomId === 'low_gravity') {
+  c.save()
+  c.strokeStyle = '#5dffb026'
+  c.lineWidth = 2
+  for (let i = 0; i < 4; i++) {
+   const ry = H - ((clock * 90 + i * (H / 4)) % H)
+   c.beginPath(); c.moveTo(0, ry); c.lineTo(W, ry); c.stroke()
+  }
+  c.restore()
+ }
+}
+
 function draw(home) {
  const a = run
- const palettes = [
-  ['#070a26', '#221555', '#6433a3'],
-  ['#051126', '#0e335c', '#1c6d8c'],
-  ['#1c0724', '#4d1145', '#962254'],
-  ['#080620', '#24104d', '#491c7d']
- ]
- const pCols = ['#57bfff', '#57ffd9', '#ff668f', '#ffcf44']
- const glowCols = ['#9932eb88', '#1684ae99', '#ff35777a', '#8f44ff88']
- const pal = palettes[level] || palettes[0]
- const color = pCols[level] || pCols[0]
+ const cfg = home ? currentHomeCfg() : a.cfg
+ const pal = cfg.palette
+ const color = cfg.planetCol
 
  c.save()
  if (!home && shake > 0.2) {
@@ -1017,10 +1202,10 @@ function draw(home) {
  }
 
  block(-20, -20, W + 40, H + 40, gradient(0, H, ...pal))
- glow(W * 0.86, H * 0.64, H * 0.72, glowCols[level] || glowCols[0])
+ glow(W * 0.86, H * 0.64, H * 0.72, cfg.glowCol)
  glow(W * 0.1, H * 0.52, H * 0.51, '#356ffd70')
 
- const starSpeed = home ? 6 : (a.buffs?.slow?.t > 0 ? 28 : 60)
+ const starSpeed = home ? 6 : (a.buffs?.slow?.t > 0 ? 28 : (cfg.anomaly?.id === 'overdrive' ? 110 : 66))
  for (const [x, y, k] of stars) {
   const py = (y * H + clock * starSpeed * (k + 0.18)) % H
   block(x * W, py, k * 2 + 0.35, k * (home ? 2 : 4.5) + 0.4, k > 0.6 ? '#fffcdf' : '#b7acffa6')
@@ -1044,12 +1229,11 @@ function draw(home) {
   return
  }
 
- // Time-slow icy screen tint
- if (a.buffs.slow.t > 0) {
-  block(0, 0, W, H, '#48c8ff16')
- }
+ // Anomaly background/midground effects
+ drawAnomalyEffects(cfg.anomaly?.id)
 
- // Bottom danger zone flash when meteor escapes or gets very close
+ if (a.buffs.slow.t > 0) block(0, 0, W, H, '#48c8ff16')
+
  let nearBottom = false
  for (const b of a.rocks) { if (b.y > H * 0.76) { nearBottom = true; break } }
  if (nearBottom || a.bottomFlash > 0) {
@@ -1060,17 +1244,14 @@ function draw(home) {
   block(0, H - 64, W, 64, g)
  }
 
- // Engine trails
  for (const tr of trails) {
   c.globalAlpha = clamp(tr.life / 0.28, 0, 1) * 0.55
   disc(tr.x, tr.y, tr.r * (tr.life / 0.28), tr.col)
  }
  c.globalAlpha = 1
 
- // Continuous Beam Weapon
  if (a.buffs.beam.t > 0) drawBeam(sx(a.x), shipY())
 
- // Flame stream
  for (const fl of a.flames) {
   const k = clamp(fl.life / fl.maxLife, 0, 1)
   c.save()
@@ -1081,7 +1262,6 @@ function draw(home) {
   c.restore()
  }
 
- // Player shots
  for (const s of a.shots) {
   const x = sx(s.x)
   const col = a.buffs.rapid.t > 0 ? '#ffad56' : '#56f6ff'
@@ -1089,7 +1269,6 @@ function draw(home) {
   block(x - 1, s.y, 2, 17, '#ffffff')
  }
 
- // Homing missiles
  for (const m of a.missiles) {
   const ang = Math.atan2(m.vy, m.vx) + Math.PI / 2
   c.save()
@@ -1101,14 +1280,12 @@ function draw(home) {
   c.restore()
  }
 
- // Enemy plasma shots
  for (const es of a.eShots) {
   glow(es.x, es.y, 18, '#ff3566aa')
   disc(es.x, es.y, es.r, '#ff4d79')
   disc(es.x, es.y, es.r * 0.48, '#fff0f5')
  }
 
- // Power-up capsules
  for (const p of a.pickups) {
   const pm = POWER_META[p.kind]
   const px = sx(p.x)
@@ -1129,7 +1306,6 @@ function draw(home) {
   c.restore()
  }
 
- // Rocks & Drones
  for (const b of a.rocks) {
   if (b.kind === 'drone') { drawDrone(b); continue }
   const bx = sx(b.x)
@@ -1156,10 +1332,8 @@ function draw(home) {
   }
  }
 
- // Boss
  if (a.boss) drawBoss(a.boss)
 
- // Shockwave rings
  for (const rg of rings) {
   const k = clamp(rg.life / rg.maxLife, 0, 1)
   c.save()
@@ -1170,16 +1344,11 @@ function draw(home) {
   c.restore()
  }
 
- // Shield & Ship
  if (a.active > 0) drawHexShield(sx(a.x), shipY(), 49)
  if (a.safe <= 0 || Math.floor(t * 12) % 2) rocket(sx(a.x), shipY(), 0.92, a.bank)
 
- // Particles
- for (const p of fx) {
-  disc(p.x, p.y, Math.max(0, p.life * (p.size || 6)), p.col)
- }
+ for (const p of fx) disc(p.x, p.y, Math.max(0, p.life * (p.size || 6)), p.col)
 
- // Floating texts
  for (const f of floats) {
   c.save()
   c.globalAlpha = clamp(f.life / f.maxLife, 0, 1)
@@ -1201,7 +1370,7 @@ function updateHud() {
  const a = run
  $('bar').value = a.progress
  $('left').textContent = a.label
- $('distance').classList.toggle('boss-mode', !!a.boss)
+ $('distance').classList.toggle('boss-mode', !!a.boss || !!a.cfg?.isAnomaly)
  $('score').textContent = Math.floor(a.score)
  $('stat').textContent = '♥'.repeat(Math.max(0, a.hp)) + '♡'.repeat(Math.max(0, a.maxHp - a.hp))
 
