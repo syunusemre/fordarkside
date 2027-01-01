@@ -7,78 +7,94 @@
 window.OrbitLevels = (() => {
  const MAX_LEVEL = 500
 
- // Sector definitions (10 levels each, cycles with escalating tier suffix)
+ // Sector definitions (10 levels each, distinct color grading per 10-level world)
  const SECTORS = [
   {
-   name: 'Ay Geçidi',
+   name: 'Derin Mavi',
    mechanic: 'Zırhlı Meteorlar',
    boss: 'Ay Muhafızı',
-   palette: ['#070a26', '#221555', '#6433a3'],
-   planetCol: '#57bfff',
-   glowCol: '#9932eb88',
+   palette: ['#04091c', '#0b1e48', '#1b4079'],
+   planetCol: '#5cc8ff',
+   atmoCol: '#8ce6ff',
+   glowCol: '#2478ff77',
+   grade: 'rgba(40,120,255,0.06)',
    weights: { rock: 0.72, heavy: 0.28, split: 0, drone: 0 }
   },
   {
-   name: 'Buz Halkası',
+   name: 'Kehribar Nebula',
    mechanic: 'Bölünen Meteorlar',
-   boss: 'Buzul Çekirdeği',
-   palette: ['#051126', '#0e335c', '#1c6d8c'],
-   planetCol: '#57ffd9',
-   glowCol: '#1684ae99',
+   boss: 'Güneş Çekirdeği',
+   palette: ['#180a05', '#471d0c', '#8a3c16'],
+   planetCol: '#ffb347',
+   atmoCol: '#ffe18c',
+   glowCol: '#ff7b2477',
+   grade: 'rgba(255,140,45,0.07)',
    weights: { rock: 0.48, heavy: 0.2, split: 0.32, drone: 0 }
   },
   {
-   name: 'Kızıl Bulutsu',
+   name: 'Karanlık Madde',
    mechanic: 'Ateş Eden Dronlar',
-   boss: 'Kızıl Hükümdar',
-   palette: ['#1c0724', '#4d1145', '#962254'],
-   planetCol: '#ff668f',
-   glowCol: '#ff35777a',
+   boss: 'Hiçlik Hükümdarı',
+   palette: ['#090418', '#220d4a', '#4d197a'],
+   planetCol: '#c678ff',
+   atmoCol: '#eab8ff',
+   glowCol: '#8c3dff80',
+   grade: 'rgba(155,70,255,0.07)',
    weights: { rock: 0.42, heavy: 0.2, split: 0.16, drone: 0.22 }
   },
   {
-   name: 'Plazma Çukuru',
+   name: 'Zümrüt Yarığı',
    mechanic: 'Yoğun Dron & Zırhlı Dalga',
-   boss: 'Plazma Titanı',
-   palette: ['#0a0b24', '#1d1c5e', '#4c2694'],
-   planetCol: '#b388ff',
-   glowCol: '#7b4dff88',
+   boss: 'Zümrüt Titanı',
+   palette: ['#031516', '#093836', '#126b5c'],
+   planetCol: '#4effc4',
+   atmoCol: '#a6ffe2',
+   glowCol: '#19d69677',
+   grade: 'rgba(30,220,165,0.06)',
    weights: { rock: 0.32, heavy: 0.28, split: 0.18, drone: 0.22 }
   },
   {
-   name: 'Altın Kuşak',
+   name: 'Kızıl Bulutsu',
    mechanic: 'Hızlı Parçalanma',
-   boss: 'Güneş Muhafızı',
-   palette: ['#1c1008', '#4f2811', '#8f4714'],
-   planetCol: '#ffcf44',
-   glowCol: '#ff952b77',
+   boss: 'Kızıl Muhafız',
+   palette: ['#1a0510', '#4d0e2a', '#8f1b45'],
+   planetCol: '#ff5e8a',
+   atmoCol: '#ffadc4',
+   glowCol: '#ff2b6877',
+   grade: 'rgba(255,55,110,0.07)',
    weights: { rock: 0.3, heavy: 0.22, split: 0.3, drone: 0.18 }
   },
   {
-   name: 'Zümrüt Yarığı',
+   name: 'Buz Halkası',
    mechanic: 'Çapraz Sürü Formasyonu',
-   boss: 'Zümrüt Çekirdek',
-   palette: ['#041918', '#0a3d38', '#146e5e'],
-   planetCol: '#4effb8',
-   glowCol: '#19d68e77',
+   boss: 'Buzul Çekirdeği',
+   palette: ['#04101f', '#0d2e52', '#1b5f82'],
+   planetCol: '#69f0ff',
+   atmoCol: '#c2f9ff',
+   glowCol: '#24b4ff77',
+   grade: 'rgba(70,210,255,0.06)',
    weights: { rock: 0.28, heavy: 0.24, split: 0.24, drone: 0.24 }
   },
   {
-   name: 'Karanlık Madde',
+   name: 'Plazma Çukuru',
    mechanic: 'Ağır Zırhlı Kuşatma',
-   boss: 'Hiçlik Lordu',
-   palette: ['#070514', '#1a0e36', '#3a145c'],
-   planetCol: '#d57bff',
-   glowCol: '#9b3dff88',
+   boss: 'Plazma Lordu',
+   palette: ['#0a0721', '#211559', '#4a238f'],
+   planetCol: '#9b8aff',
+   atmoCol: '#d6ceff',
+   glowCol: '#6e54ff80',
+   grade: 'rgba(115,90,255,0.07)',
    weights: { rock: 0.22, heavy: 0.36, split: 0.18, drone: 0.24 }
   },
   {
    name: 'Süpernova Kuşağı',
    mechanic: 'Kozmik Kaos',
    boss: 'Hiper Çekirdek',
-   palette: ['#1a0616', '#540e34', '#9e1b3c'],
+   palette: ['#1c0612', '#59112b', '#a3243b'],
    planetCol: '#ff8a5b',
-   glowCol: '#ff3d6888',
+   atmoCol: '#ffd0b3',
+   glowCol: '#ff475780',
+   grade: 'rgba(255,95,70,0.07)',
    weights: { rock: 0.22, heavy: 0.28, split: 0.24, drone: 0.26 }
   }
  ]
@@ -199,7 +215,10 @@ window.OrbitLevels = (() => {
    weights,
    palette: anomaly ? anomaly.palette : baseSector.palette,
    planetCol: anomaly ? anomaly.planetCol : baseSector.planetCol,
+   atmoCol: anomaly ? anomaly.planetCol : baseSector.atmoCol,
    glowCol: anomaly ? anomaly.glowCol : baseSector.glowCol,
+   grade: anomaly ? 'rgba(255,60,120,0.08)' : baseSector.grade,
+   planetSeed: sectorIdx + 1,
    banner: isAnomaly
     ? `⚠ BÖLÜM ${lv} · ${anomaly.name.toUpperCase()}`
     : (pos === 1 ? `SEKTÖR ${sectorIdx + 1}: ${sectorTitle.toUpperCase()} · ${baseSector.mechanic}` : `BÖLÜM ${lv} · ${pacing.tag}`)
@@ -238,7 +257,10 @@ window.OrbitLevels = (() => {
    weights: { rock: 0.34, heavy: 0.24, split: 0.22, drone: 0.2 },
    palette: anomaly ? anomaly.palette : ['#080620', '#24104d', '#491c7d'],
    planetCol: anomaly ? anomaly.planetCol : '#ffcf44',
+   atmoCol: anomaly ? anomaly.planetCol : '#ffe89c',
    glowCol: anomaly ? anomaly.glowCol : '#8f44ff88',
+   grade: anomaly ? 'rgba(255,70,130,0.07)' : 'rgba(130,70,255,0.06)',
+   planetSeed: 100 + w,
    banner: anomaly ? `DALGA ${w} · ${anomaly.name.toUpperCase()}` : `SONSUZ UZAY · DALGA ${w}`
   }
  }

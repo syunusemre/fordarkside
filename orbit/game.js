@@ -63,12 +63,29 @@ function glow(x, y, r, col) {
  g.addColorStop(1, col.slice(0, 7) + '00')
  block(x - r, y - r, 2 * r, 2 * r, g)
 }
-function burst(x, y, col, n = 15, spd = 160) {
+function burst(x, y, col, n = 15, spd = 160, debris = false) {
  for (let i = 0; i < n; i++) {
   const ang = Math.random() * TAU
   const v = rand(spd * 0.25, spd)
-  fx.push({ x, y, col, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, life: rand(0.18, 0.62), size: rand(2.5, 6.2) })
+  const roll = Math.random()
+  const type = debris && roll < 0.36 ? 'shard' : roll < 0.72 ? 'spark' : 'dust'
+  fx.push({
+   x, y, col, type,
+   vx: Math.cos(ang) * v,
+   vy: Math.sin(ang) * v,
+   life: type === 'dust' ? rand(0.32, 0.72) : rand(0.18, 0.58),
+   maxLife: 0.65,
+   size: type === 'shard' ? rand(3.5, 7) : type === 'dust' ? rand(5, 11) : rand(2, 4.5),
+   rot: rand(0, TAU),
+   vrot: rand(-9, 9)
+  })
  }
+}
+function withBloom(fn) {
+ c.save()
+ c.globalCompositeOperation = 'lighter'
+ fn()
+ c.restore()
 }
 function addRing(x, y, col, maxR = 65) {
  rings.push({ x, y, col, r: 8, maxR, life: 0.36, maxLife: 0.36 })
@@ -630,7 +647,7 @@ function damageRock(a, b, dmg, hitX, hitY) {
   const big = b.kind === 'heavy' || b.kind === 'drone'
   window.OrbitAudio?.explode(big)
   if (big) addShake(4.5)
-  burst(bx, b.y, b.kind === 'drone' ? '#ff668f' : (b.kind === 'split' ? '#c77dff' : '#ffad69'), big ? 18 : 12)
+  burst(bx, b.y, b.kind === 'drone' ? '#ff668f' : (b.kind === 'split' ? '#c77dff' : '#ffad69'), big ? 22 : 14, big ? 190 : 155, true)
   if (big) addRing(bx, b.y, b.kind === 'drone' ? '#ff668f' : '#ffad69', 50)
   const base = b.kind === 'drone' ? 95 : b.kind === 'heavy' ? 70 : b.kind === 'split' ? 50 : 25
   const coinDrop = b.kind === 'drone' ? 2 : b.kind === 'heavy' ? 1 : 0
@@ -671,8 +688,8 @@ function damageBoss(a, dmg, hitX, hitY) {
   a.coins += bonusGold
   window.OrbitAudio?.bossDown()
   addShake(15)
-  burst(bx, B.y, B.col, 40, 250)
-  burst(bx, B.y, '#ffe674', 24, 200)
+  burst(bx, B.y, B.col, 44, 270, true)
+  burst(bx, B.y, '#ffe674', 26, 210, false)
   addRing(bx, B.y, B.col, 130)
   addRing(bx, B.y, '#ffe674', 90)
   addFloat(bx, B.y, '+' + bonus + ' PUAN!', '#ffe674', 20)
@@ -986,6 +1003,15 @@ function update(dt) {
 
   if (Math.abs(b.x) > 0.94) b.dx = -Math.sign(b.x) * Math.abs(b.dx)
 
+  // Atmospheric entry friction sparks on fast or entering meteors
+  if (b.kind !== 'drone' && b.y > -10 && b.y < H * 0.34 && Math.random() < 0.28) {
+   fx.push({
+    x: sx(b.x) + rand(-b.r * 0.6, b.r * 0.6), y: b.y - b.r * 0.5,
+    col: Math.random() < 0.5 ? '#ffae52' : '#fff0c2', type: 'spark',
+    vx: rand(-25, 25), vy: rand(-75, -35), life: rand(0.14, 0.32), maxLife: 0.32, size: rand(1.6, 3)
+   })
+  }
+
   // Drone shoots plasma
   if (b.kind === 'drone' && b.y > 20 && b.y < H * 0.62) {
    b.fire -= dt * timeScale
@@ -1071,19 +1097,133 @@ function update(dt) {
 }
 
 // --- Rendering ---
-function planet(x, y, r, color) {
+// --- Cached PBR Planet + Crater Normal Map + Fresnel Atmospheric Scattering ---
+const planetCache = new Map()
+function seededRand(seed) {
+ let s = (seed * 9301 + 49297) % 233280
+ return () => { s = (s * 9301 + 49297) % 233280; return s / 233280 }
+}
+
+function getPlanetSprite(color, atmoCol, seed = 1) {
+ const key = `${color}|${atmoCol}|${seed}`
+ if (planetCache.has(key)) return planetCache.get(key)
+ const S = 256, cx = S / 2, cy = S / 2, R = 92
+ const off = document.createElement('canvas')
+ off.width = S; off.height = S
+ const g = off.getContext('2d')
+ const rnd = seededRand(seed)
+
+ // 1) Base PBR diffuse sphere (sun at top-left)
+ const base = g.createRadialGradient(cx - R * 0.36, cy - R * 0.36, R * 0.08, cx, cy, R)
+ base.addColorStop(0, '#f4fdff')
+ base.addColorStop(0.28, color)
+ base.addColorStop(0.74, '#241852')
+ base.addColorStop(1, '#080614')
+ g.fillStyle = base
+ g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.fill()
+
+ // Clip surface details to sphere
+ g.save()
+ g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.clip()
+
+ // 2) Atmospheric cloud / terrain bands
+ for (let i = -5; i <= 5; i++) {
+  const by = cy + i * R * 0.17 + (rnd() - 0.5) * 6
+  const bh = R * (0.04 + rnd() * 0.09)
+  g.fillStyle = i % 2 ? 'rgba(255,255,255,0.11)' : 'rgba(10,6,28,0.18)'
+  g.fillRect(cx - R, by, R * 2, bh)
+ }
+
+ // 3) Procedural normal-shaded craters (lit rim facing sun + shadowed inner basin)
+ for (let i = 0; i < 18; i++) {
+  const ang = rnd() * TAU
+  const dist = Math.sqrt(rnd()) * R * 0.84
+  const x = cx + Math.cos(ang) * dist
+  const y = cy + Math.sin(ang) * dist
+  const cr = 4 + rnd() * 13
+  // Shadowed inner side (top-left of crater bowl)
+  g.fillStyle = 'rgba(6,4,18,0.34)'
+  g.beginPath(); g.arc(x - cr * 0.12, y - cr * 0.12, cr, 0, TAU); g.fill()
+  // Lit opposite inner wall (bottom-right rim catching sunlight)
+  g.strokeStyle = 'rgba(255,255,255,0.26)'
+  g.lineWidth = Math.max(1, cr * 0.16)
+  g.beginPath(); g.arc(x, y, cr * 0.92, -0.35, 1.85); g.stroke()
+  // Soft crater floor
+  g.fillStyle = 'rgba(0,0,0,0.14)'
+  g.beginPath(); g.arc(x, y, cr * 0.72, 0, TAU); g.fill()
+ }
+
+ // 4) Subtle PBR specular glint on sun-lit hemisphere
+ const spec = g.createRadialGradient(cx - R * 0.42, cy - R * 0.4, 2, cx - R * 0.42, cy - R * 0.4, R * 0.55)
+ spec.addColorStop(0, 'rgba(255,255,255,0.32)')
+ spec.addColorStop(1, 'rgba(255,255,255,0)')
+ g.fillStyle = spec
+ g.fillRect(cx - R, cy - R, R * 2, R * 2)
+
+ // 5) Deep day/night terminator shadow (right/bottom dark hemisphere)
+ const night = g.createRadialGradient(cx - R * 0.45, cy - R * 0.42, R * 0.52, cx + R * 0.2, cy + R * 0.2, R * 1.32)
+ night.addColorStop(0, 'rgba(0,0,0,0)')
+ night.addColorStop(0.55, 'rgba(6,4,20,0.42)')
+ night.addColorStop(0.85, 'rgba(4,3,15,0.86)')
+ night.addColorStop(1, 'rgba(2,2,10,0.95)')
+ g.fillStyle = night
+ g.fillRect(cx - R, cy - R, R * 2, R * 2)
+
+ // 6) Fresnel Atmospheric Scattering inner rim (strongest on sun-lit limb)
+ const fresnel = g.createRadialGradient(cx, cy, R * 0.76, cx, cy, R)
+ fresnel.addColorStop(0, 'rgba(255,255,255,0)')
+ fresnel.addColorStop(0.75, atmoCol + '55')
+ fresnel.addColorStop(1, '#ffffffcc')
+ g.globalCompositeOperation = 'lighter'
+ g.fillStyle = fresnel
+ g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.fill()
+
+ g.restore()
+
+ // 7) Soft outer Rayleigh scattering halo
+ g.globalCompositeOperation = 'lighter'
+ const halo = g.createRadialGradient(cx - R * 0.14, cy - R * 0.14, R * 0.88, cx, cy, R * 1.34)
+ halo.addColorStop(0, atmoCol + '88')
+ halo.addColorStop(0.45, atmoCol + '28')
+ halo.addColorStop(1, atmoCol + '00')
+ g.fillStyle = halo
+ g.beginPath(); g.arc(cx, cy, R * 1.34, 0, TAU); g.fill()
+
+ if (planetCache.size > 24) planetCache.clear()
+ planetCache.set(key, off)
+ return off
+}
+
+function planet(x, y, r, color, atmoCol, seed = 1) {
+ const atmo = atmoCol || color
+ const sprite = getPlanetSprite(color, atmo, seed)
  c.save()
  c.translate(x, y)
- c.rotate(-0.3)
- glow(0, 0, r * 1.75, color + '72')
- c.lineWidth = r * 0.092
- c.strokeStyle = '#b7dcff'
- c.beginPath(); c.ellipse(0, 0, r * 1.52, r * 0.28, 0, 0, TAU); c.stroke()
- disc(0, 0, r, gradient(-r, r, '#e1fdff', color, '#2a1767', '#161139'))
- c.save(); c.clip()
- for (let i = -3; i <= 3; i++) block(-r, i * r * 0.23, 2 * r, r * (i % 2 ? 0.1 : 0.045), '#ffffff24')
- c.restore()
- c.beginPath(); c.ellipse(0, 0, r * 1.52, r * 0.28, 0, 0, Math.PI); c.stroke()
+ c.rotate(-0.28)
+ // Back half of planetary ring
+ c.lineWidth = r * 0.088
+ c.strokeStyle = atmo + '77'
+ c.beginPath(); c.ellipse(0, 0, r * 1.56, r * 0.27, 0, Math.PI, TAU); c.stroke()
+ c.lineWidth = r * 0.032
+ c.strokeStyle = '#ffffff66'
+ c.beginPath(); c.ellipse(0, 0, r * 1.42, r * 0.24, 0, Math.PI, TAU); c.stroke()
+
+ // Draw cached PBR + Crater + Fresnel sphere
+ const drawR = r * (128 / 92)
+ c.drawImage(sprite, -drawR, -drawR, drawR * 2, drawR * 2)
+
+ // Subtle ring shadow cast across equator
+ c.strokeStyle = 'rgba(4,3,16,0.35)'
+ c.lineWidth = r * 0.055
+ c.beginPath(); c.ellipse(0, r * 0.06, r * 0.96, r * 0.16, 0, 0.15, Math.PI - 0.15); c.stroke()
+
+ // Front half of planetary ring with bloom highlight
+ c.lineWidth = r * 0.088
+ c.strokeStyle = atmo + 'aa'
+ c.beginPath(); c.ellipse(0, 0, r * 1.56, r * 0.27, 0, 0, Math.PI); c.stroke()
+ c.lineWidth = r * 0.032
+ c.strokeStyle = '#ffffffaa'
+ c.beginPath(); c.ellipse(0, 0, r * 1.42, r * 0.24, 0, 0, Math.PI); c.stroke()
  c.restore()
 }
 
@@ -1345,8 +1485,16 @@ function draw(home) {
  const starSpeed = home ? 6 : (a.buffs?.slow?.t > 0 ? 28 : (cfg.anomaly?.id === 'overdrive' ? 110 : 66))
  for (const [x, y, k] of stars) {
   const py = (y * H + clock * starSpeed * (k + 0.18)) % H
-  block(x * W, py, k * 2 + 0.35, k * (home ? 2 : 4.5) + 0.4, k > 0.6 ? '#fffcdf' : '#b7acffa6')
-  if (k > 0.954) block(x * W - 3, py + 1, 8, 1, 'white')
+  const px = x * W
+  block(px, py, k * 2 + 0.35, k * (home ? 2 : 4.8) + 0.4, k > 0.6 ? '#fffcdf' : '#b7acffa6')
+  if (k > 0.945) {
+   // Subtle diffraction star-glint + bloom
+   withBloom(() => {
+    glow(px + 1, py + 1, 7, k > 0.97 ? '#ffe8a888' : '#9eeeff88')
+    block(px - 4, py + 0.5, 10, 1, '#ffffffcc')
+    block(px + 0.5, py - 4, 1, 10, '#ffffffcc')
+   })
+  }
  }
 
  const prog = home ? 0 : (a.endless ? (Math.sin(clock * 0.15) * 0.5 + 0.5) * 0.5 : a.progress)
@@ -1354,7 +1502,9 @@ function draw(home) {
   home ? (wide ? W * 0.84 : W * 0.86) : W * 0.78,
   home ? H * 0.27 : H * (0.1 + prog * 0.24),
   home ? (wide ? 117 : 56) : 36 + 58 * prog,
-  color
+  color,
+  cfg.atmoCol,
+  cfg.planetSeed || 1
  )
 
  if (home) {
@@ -1381,46 +1531,49 @@ function draw(home) {
   block(0, H - 64, W, 64, g)
  }
 
- for (const tr of trails) {
-  c.globalAlpha = clamp(tr.life / 0.28, 0, 1) * 0.55
-  disc(tr.x, tr.y, tr.r * (tr.life / 0.28), tr.col)
- }
- c.globalAlpha = 1
+ // Additive bloom pass for engine trails, beam, flames, lasers, and plasma
+ withBloom(() => {
+  for (const tr of trails) {
+   c.globalAlpha = clamp(tr.life / 0.28, 0, 1) * 0.65
+   disc(tr.x, tr.y, tr.r * (tr.life / 0.28) * 1.2, tr.col)
+  }
+  c.globalAlpha = 1
 
- if (a.buffs.beam.t > 0) drawBeam(sx(a.x), shipY())
+  if (a.buffs.beam.t > 0) drawBeam(sx(a.x), shipY())
 
- for (const fl of a.flames) {
-  const k = clamp(fl.life / fl.maxLife, 0, 1)
-  c.save()
-  c.globalAlpha = k * 0.88
-  glow(fl.x, fl.y, fl.r * 1.4, '#ff550088')
-  disc(fl.x, fl.y, fl.r * 0.75, '#ff8822')
-  disc(fl.x, fl.y, fl.r * 0.4, '#fff299')
-  c.restore()
- }
+  for (const fl of a.flames) {
+   const k = clamp(fl.life / fl.maxLife, 0, 1)
+   c.globalAlpha = k * 0.92
+   glow(fl.x, fl.y, fl.r * 1.55, '#ff550088')
+   disc(fl.x, fl.y, fl.r * 0.75, '#ff8822')
+   disc(fl.x, fl.y, fl.r * 0.38, '#fff4aa')
+  }
+  c.globalAlpha = 1
 
- for (const s of a.shots) {
-  const x = sx(s.x)
-  const col = a.buffs.rapid.t > 0 ? '#ffad56' : '#56f6ff'
-  block(x - 3, s.y, 6, 20, col)
-  block(x - 1, s.y, 2, 17, '#ffffff')
- }
+  for (const s of a.shots) {
+   const x = sx(s.x)
+   const col = a.buffs.rapid.t > 0 ? '#ffad56' : '#56f6ff'
+   glow(x, s.y + 8, 13, col + '66')
+   block(x - 3, s.y, 6, 20, col)
+   block(x - 1, s.y, 2, 17, '#ffffff')
+  }
+
+  for (const es of a.eShots) {
+   glow(es.x, es.y, 20, '#ff3566aa')
+   disc(es.x, es.y, es.r, '#ff4d79')
+   disc(es.x, es.y, es.r * 0.48, '#fff0f5')
+  }
+ })
 
  for (const m of a.missiles) {
   const ang = Math.atan2(m.vy, m.vx) + Math.PI / 2
   c.save()
   c.translate(m.x, m.y)
   c.rotate(ang)
-  glow(0, 0, 16, '#d57bff99')
+  withBloom(() => glow(0, 0, 18, '#d57bffaa'))
   poly('#e8b8ff', 0, -10, 5, 6, -5, 6)
   disc(0, 6, 3, '#ffcf44')
   c.restore()
- }
-
- for (const es of a.eShots) {
-  glow(es.x, es.y, 18, '#ff3566aa')
-  disc(es.x, es.y, es.r, '#ff4d79')
-  disc(es.x, es.y, es.r * 0.48, '#fff0f5')
  }
 
  for (const p of a.pickups) {
@@ -1471,20 +1624,55 @@ function draw(home) {
 
  if (a.boss) drawBoss(a.boss)
 
- for (const rg of rings) {
-  const k = clamp(rg.life / rg.maxLife, 0, 1)
-  c.save()
-  c.globalAlpha = k
-  c.strokeStyle = rg.col
-  c.lineWidth = 3 * k
-  c.beginPath(); c.arc(rg.x, rg.y, rg.r, 0, TAU); c.stroke()
-  c.restore()
- }
+ withBloom(() => {
+  for (const rg of rings) {
+   const k = clamp(rg.life / rg.maxLife, 0, 1)
+   c.globalAlpha = k
+   c.strokeStyle = rg.col
+   c.lineWidth = 3.5 * k
+   c.beginPath(); c.arc(rg.x, rg.y, rg.r, 0, TAU); c.stroke()
+  }
+  c.globalAlpha = 1
+ })
 
- if (a.active > 0) drawHexShield(sx(a.x), shipY(), 49)
+ if (a.active > 0) withBloom(() => drawHexShield(sx(a.x), shipY(), 49))
  if (a.safe <= 0 || Math.floor(t * 12) % 2) rocket(sx(a.x), shipY(), 0.92, a.bank)
 
- for (const p of fx) disc(p.x, p.y, Math.max(0, p.life * (p.size || 6)), p.col)
+ // Multi-type Particle System (debris shards, dust puffs, and bloom sparks)
+ for (const p of fx) {
+  const k = clamp(p.life / (p.maxLife || 0.6), 0, 1)
+  if (p.type === 'shard') {
+   c.save()
+   c.globalAlpha = k
+   c.translate(p.x, p.y)
+   c.rotate(p.rot || 0)
+   const sz = p.size || 4
+   poly(p.col, -sz, -sz * 0.4, sz * 0.7, -sz * 0.8, sz, sz * 0.5, -sz * 0.3, sz * 0.9)
+   c.restore()
+  } else if (p.type === 'dust') {
+   c.save()
+   c.globalAlpha = k * 0.32
+   disc(p.x, p.y, (p.size || 7) * (1.5 - k * 0.6), p.col)
+   c.restore()
+  } else {
+   withBloom(() => {
+    c.globalAlpha = k
+    c.strokeStyle = p.col
+    c.lineWidth = Math.max(1.2, (p.size || 3) * k)
+    c.beginPath()
+    c.moveTo(p.x, p.y)
+    c.lineTo(p.x - p.vx * 0.032, p.y - p.vy * 0.032)
+    c.stroke()
+   })
+  }
+ }
+
+ // Sector Color Grading wash + cinematic soft vignette
+ if (cfg.grade) block(0, 0, W, H, cfg.grade)
+ const vig = c.createRadialGradient(W * 0.5, H * 0.5, Math.min(W, H) * 0.38, W * 0.5, H * 0.5, Math.max(W, H) * 0.78)
+ vig.addColorStop(0, 'rgba(0,0,0,0)')
+ vig.addColorStop(1, 'rgba(3,2,12,0.42)')
+ block(0, 0, W, H, vig)
 
  for (const f of floats) {
   c.save()
@@ -1558,7 +1746,7 @@ function frame(now) {
   t += dt
   update(dt)
   updateHud()
-  for (const p of fx) { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt }
+  for (const p of fx) { p.x += p.vx * dt; p.y += p.vy * dt; if (p.vrot) p.rot += p.vrot * dt; p.life -= dt }
   for (const tr of trails) { tr.y += 95 * dt; tr.life -= dt }
   for (const rg of rings) { rg.r += (rg.maxR - rg.r) * Math.min(1, dt * 11); rg.life -= dt }
   for (const f of floats) { f.y -= 36 * dt; f.life -= dt }
