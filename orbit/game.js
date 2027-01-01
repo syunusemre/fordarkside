@@ -144,10 +144,53 @@ $('next').onclick = () => {
  stage()
 }
 
-function openLevelPicker() {
+let levelsTab = 'levels'
+function openLevelPicker(tab = levelsTab) {
  if (!ready) return
+ levelsTab = tab
  const maxLv = Math.max(1, profile.maxLevel || 1)
- modal('Bölüm Seç (1–' + OrbitLevels.MAX_LEVEL + ')')
+ const cleared = Math.max(profile.cleared || 0, maxLv - 1)
+ const claimable = claimableMilestonesCount()
+ modal('Bölümler & Ödüller')
+
+ const tabs = document.createElement('div')
+ tabs.className = 'tabs'
+ const bLvl = document.createElement('button')
+ bLvl.textContent = 'Bölümler (' + cleared + '/500)'
+ bLvl.className = tab === 'levels' ? 'active' : ''
+ bLvl.onclick = () => openLevelPicker('levels')
+ const bMs = document.createElement('button')
+ bMs.textContent = claimable > 0 ? `Ödüller (${claimable}🎁)` : 'Ödüller'
+ bMs.className = tab === 'milestones' ? 'active' : ''
+ bMs.onclick = () => openLevelPicker('milestones')
+ tabs.append(bLvl, bMs)
+ $('content').append(tabs)
+
+ if (tab === 'milestones') {
+  add(`Tamamlanan bölüm: ${cleared} · Bölümleri bitirerek büyük altın ödülleri kazan!`)
+  MILESTONES.forEach(m => {
+   const claimed = profile.milestones.includes(m.id)
+   const canClaim = cleared >= m.need && !claimed
+   const card = document.createElement('div')
+   card.className = 'ms-card' + (canClaim ? ' ready' : claimed ? ' done' : '')
+   const info = document.createElement('div')
+   info.className = 'ms-info'
+   info.innerHTML = `<strong>${m.label}</strong><span>İlerleme: ${Math.min(cleared, m.need)} / ${m.need} · Ödül: +${m.gold} ●</span>`
+   const btn = document.createElement('button')
+   btn.className = 'ms-claim' + (canClaim ? ' ready' : '')
+   btn.textContent = claimed ? 'ALINDI ✓' : canClaim ? '+' + m.gold + ' ● AL' : m.gold + ' ●'
+   btn.disabled = !canClaim
+   btn.onclick = () => {
+    commit({ type: 'milestone', mid: m.id })
+    window.OrbitAudio?.buy()
+    toast(`+${m.gold} altın ödülü alındı!`)
+    openLevelPicker('milestones')
+   }
+   card.append(info, btn)
+   $('content').append(card)
+  })
+  return
+ }
 
  const endBtn = add('∞  Sonsuz Uzay Modu  ·  Rekor: ' + (profile.endlessBest || 0), () => {
   selectedMode = 'endless'
@@ -171,9 +214,10 @@ function openLevelPicker() {
    const lv = firstLv + i
    if (lv > OrbitLevels.MAX_LEVEL) break
    const locked = lv > maxLv
+   const isCleared = lv < maxLv
    const isBoss = (i === 9)
    const b = document.createElement('button')
-   b.className = 'lvl-btn' + (isBoss ? ' boss' : '') + (locked ? ' locked' : '') + (selectedMode === 'campaign' && selectedLevel === lv ? ' cur' : '')
+   b.className = 'lvl-btn' + (isBoss ? ' boss' : '') + (isCleared ? ' cleared' : '') + (locked ? ' locked' : '') + (selectedMode === 'campaign' && selectedLevel === lv ? ' cur' : '')
    b.textContent = isBoss ? '⚡' + lv : String(lv)
    b.disabled = locked
    b.onclick = () => {
@@ -188,8 +232,9 @@ function openLevelPicker() {
  }
 }
 
-$('route-pick').onclick = openLevelPicker
-$('route-pick').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openLevelPicker() } }
+$('route-pick').onclick = () => openLevelPicker('levels')
+$('route-pick').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openLevelPicker('levels') } }
+$('levels-btn').onclick = () => openLevelPicker(claimableMilestonesCount() > 0 ? 'milestones' : 'levels')
 stage()
 
 // --- Views & Lifecycle ---
@@ -208,13 +253,18 @@ function view(m) {
 
 function getStats() {
  const u = profile.upgrades || { fire: 0, shield: 0, hull: 0, magnet: 0 }
+ const ship = SHIPS.find(s => s.id === profile.ship) || SHIPS[0]
  return {
-  fireRate: Math.max(0.125, 0.23 - (u.fire || 0) * 0.024),
-  shieldDur: 3.0 + (u.shield || 0) * 0.5,
-  shieldCd: Math.max(6.2, 10 - (u.shield || 0) * 0.8),
-  maxHp: [3, 4, 4, 5, 6][u.hull || 0] || 3,
+  ship,
+  fireRate: Math.max(0.11, (0.23 - (u.fire || 0) * 0.024) * ship.fireMul),
+  moveSpeed: 550 * ship.speedMul,
+  shieldDur: (3.0 + (u.shield || 0) * 0.5) * ship.shieldMul,
+  shieldCd: Math.max(5.8, (10 - (u.shield || 0) * 0.8) / Math.max(1, ship.shieldMul * 0.92)),
+  maxHp: ([3, 4, 4, 5, 6][u.hull || 0] || 3) + (ship.bonusHp || 0),
   safeDur: 1.8 + ((u.hull || 0) >= 2 ? 0.35 : 0) + ((u.hull || 0) >= 4 ? 0.25 : 0),
-  magnetR: [45, 110, 165, 220, 280][u.magnet || 0] || 45
+  magnetR: [45, 110, 165, 220, 280][u.magnet || 0] || 45,
+  twinBase: !!ship.twinBase,
+  rewardMul: ship.rewardMul || 1
  }
 }
 
@@ -300,9 +350,17 @@ $('start').onclick = start
 function finish(win) {
  if (mode !== 'play') return
  const cfg = run.cfg
+ const st = run.stats
  const lvBonus = cfg.isAnomaly ? 650 : 320 + cfg.sector * 60
- const score = Math.floor(run.score + (win ? lvBonus : 0))
- const gold = run.coins + Math.floor(score / 150) + (win ? (cfg.isAnomaly ? 45 : 18 + cfg.sector * 4) : 0)
+ const score = Math.floor((run.score + (win ? lvBonus : 0)) * st.rewardMul)
+ const firstClear = win && !run.endless && cfg.level >= (profile.maxLevel || 1)
+ const clearGold = win
+  ? (firstClear
+   ? (cfg.isAnomaly ? 40 + Math.min(30, cfg.sector * 4) : 16 + Math.min(20, cfg.sector * 2))
+   : (cfg.isAnomaly ? 15 : 6))
+  : 0
+ const scoreGold = Math.min(25, Math.floor(score / 900))
+ const gold = Math.round((run.coins + scoreGold + clearGold) * st.rewardMul)
  const record = score > profile.best
  const trackLabel = run.endless ? 'Sonsuz · Dalga ' + run.wave : `Bölüm ${cfg.level} · ${cfg.sectorName}`
  commit({ type: 'run', score, gold, win, endless: run.endless, level: run.endless ? 0 : cfg.level })
@@ -313,6 +371,11 @@ function finish(win) {
 
  modal(win ? (cfg.isAnomaly ? 'Anomali Aşıldı!' : `Bölüm ${cfg.level} Tamam!`) : (run.endless ? 'Uçuş tamamlandı' : 'Gemi hasar aldı'), true)
  if (record) add('🏆 Yeni kişisel rekor!').style.color = '#ffdc57'
+ if (claimableMilestonesCount() > 0) {
+  const bGift = add('🎁 Yeni bölüm ödülün hazır! Almak için tıkla', () => { view('home'); openLevelPicker('milestones') })
+  bGift.style.borderColor = '#ffcf44'
+  bGift.style.color = '#ffcf44'
+ }
 
  const grid = document.createElement('div')
  grid.className = 'result-grid'
@@ -570,7 +633,7 @@ function damageRock(a, b, dmg, hitX, hitY) {
   burst(bx, b.y, b.kind === 'drone' ? '#ff668f' : (b.kind === 'split' ? '#c77dff' : '#ffad69'), big ? 18 : 12)
   if (big) addRing(bx, b.y, b.kind === 'drone' ? '#ff668f' : '#ffad69', 50)
   const base = b.kind === 'drone' ? 95 : b.kind === 'heavy' ? 70 : b.kind === 'split' ? 50 : 25
-  const coinDrop = b.kind === 'drone' ? 4 : b.kind === 'heavy' ? 3 : b.kind === 'split' ? 2 : 1
+  const coinDrop = b.kind === 'drone' ? 2 : b.kind === 'heavy' ? 1 : 0
   a.coins += coinDrop
   bumpCombo(bx, b.y, base, '#ffd485')
   if (b.kind === 'drone') maybeDropPickup(b.x, b.y, 0.22)
@@ -603,7 +666,7 @@ function damageBoss(a, dmg, hitX, hitY) {
  if (B.hp <= 0) {
   const bx = sx(B.x)
   const bonus = 450 + B.tier * 160
-  const bonusGold = 25 + B.tier * 10
+  const bonusGold = 18 + Math.min(28, B.tier * 4)
   a.score += bonus
   a.coins += bonusGold
   window.OrbitAudio?.bossDown()
@@ -646,7 +709,7 @@ function getMovingPlanet() {
 function update(dt) {
  const a = run, cfg = a.cfg, y = shipY(), st = a.stats
  const prev = a.x
- a.x = steer(a.x, dt, 550 / widthLimit())
+ a.x = steer(a.x, dt, st.moveSpeed / widthLimit())
  a.bank += (clamp((a.x - prev) * 20, -0.36, 0.36) - a.bank) * dt * 9
 
  const shipPx = sx(a.x)
@@ -756,7 +819,7 @@ function update(dt) {
   const overFire = anomId === 'overdrive' ? 0.78 : 1
   const rate = (a.buffs.rapid.t > 0 ? st.fireRate * 0.54 : st.fireRate) * overFire
   a.fire = rate
-  const sp = a.buffs.spread.t > 0 ? a.buffs.spread.lv : 0
+  const sp = Math.min(2, (st.twinBase ? 1 : 0) + (a.buffs.spread.t > 0 ? a.buffs.spread.lv : 0))
   if (a.buffs.beam.t <= 0 && a.buffs.flame.t <= 0) window.OrbitAudio?.laser(sp > 0)
   if (sp >= 2) {
    a.shots.push({ x: a.x, y: y - 38, vx: 0, vy: -840 })
@@ -1026,36 +1089,110 @@ function planet(x, y, r, color) {
 
 function rocket(x, y, k, angle) {
  const paint = meta.colors[profile.skin] || meta.colors[0]
+ const shipId = profile.ship || 0
  c.save()
  c.translate(x, y)
  c.rotate(angle)
  c.scale(k, k)
  glow(0, 24, 68, paint + '66')
  glow(0, 45, 34, '#ff7746b0')
- poly('#ff7840', -10, 24, 0, 66 + Math.sin(clock * 35) * 7, 10, 24)
- poly('#ffe57d', -6, 24, 0, 52, 6, 24)
- for (const d of [-1, 1]) {
-  c.save(); c.scale(d, 1)
-  poly('#130e41', 8, -8, 26, 11, 29, 36, 9, 26)
-  poly(paint, 10, -5, 24, 12, 26, 31, 10, 21)
-  c.restore()
+ const flameLen = 64 + Math.sin(clock * 35) * 7
+
+ if (shipId === 1) {
+  // Avcı X-2: sharp twin-wing interceptor jet
+  poly('#ff7840', -8, 22, 0, flameLen, 8, 22)
+  poly('#ffe57d', -4, 22, 0, 48, 4, 22)
+  for (const d of [-1, 1]) {
+   c.save(); c.scale(d, 1)
+   poly('#130e41', 6, -16, 32, 16, 30, 30, 8, 20)
+   poly(paint, 8, -11, 29, 15, 27, 25, 9, 16)
+   block(17, -4, 4, 18, '#dfe8ff')
+   c.restore()
+  }
+  poly(gradient(-42, 26, '#ffffff', '#cfe2ff', '#7b78e8'), 0, -48, 12, -8, 9, 24, -9, 24, -12, -8)
+  c.strokeStyle = '#190f48'; c.lineWidth = 2; c.stroke()
+  poly(paint, 0, -46, 6, -24, -6, -24)
+  poly('#1c1240', 0, -18, 6, -2, 0, 8, -6, -2)
+  poly(paint, 0, -14, 4, -2, 0, 5, -4, -2)
+ } else if (shipId === 2) {
+  // Zırhlı Titan: heavy armored cruiser with twin thrusters
+  for (const tx of [-12, 12]) {
+   poly('#ff7840', tx - 6, 24, tx, flameLen - 6, tx + 6, 24)
+   poly('#ffe57d', tx - 3, 24, tx, 46, tx + 3, 24)
+  }
+  for (const d of [-1, 1]) {
+   c.save(); c.scale(d, 1)
+   poly('#130e41', 12, -22, 28, -8, 30, 24, 12, 26)
+   poly(paint, 14, -18, 25, -6, 26, 20, 14, 22)
+   c.restore()
+  }
+  poly(gradient(-38, 28, '#eef4ff', '#b9c8f5', '#6864b8'), 0, -42, 16, -24, 16, 24, -16, 24, -16, -24)
+  c.strokeStyle = '#190f48'; c.lineWidth = 2.2; c.stroke()
+  block(-12, -16, 24, 6, paint)
+  disc(0, 2, 10, '#2a1b54'); disc(0, 2, 7, paint); disc(-2, 0, 2.5, '#fff')
+ } else if (shipId === 3) {
+  // Çift-Namlu Fırtına: wide dual-barrel starfighter
+  for (const tx of [-10, 10]) {
+   poly('#ff7840', tx - 5, 22, tx, flameLen - 4, tx + 5, 22)
+   poly('#ffe57d', tx - 3, 22, tx, 46, tx + 3, 22)
+  }
+  for (const d of [-1, 1]) {
+   c.save(); c.scale(d, 1)
+   poly('#130e41', 8, -10, 34, 4, 34, 26, 10, 22)
+   poly(paint, 10, -7, 30, 6, 30, 22, 11, 18)
+   // Twin wing-tip blasters
+   block(20, -28, 6, 32, '#dfe8ff')
+   block(21, -32, 4, 8, '#56f6ff')
+   c.restore()
+  }
+  poly(gradient(-36, 24, '#ffffff', '#d6e3ff', '#7d79e6'), 0, -38, 13, -12, 11, 22, -11, 22, -13, -12)
+  c.strokeStyle = '#190f48'; c.lineWidth = 2; c.stroke()
+  disc(0, -6, 9, '#2b1b56'); disc(0, -6, 6, paint); disc(-2, -8, 2.5, '#fff')
+ } else if (shipId === 4) {
+  // Hiper Nova: sleek delta-wing flagship with triple thrusters & plasma core
+  for (const tx of [-14, 0, 14]) {
+   const fl = tx === 0 ? flameLen + 8 : flameLen - 10
+   poly('#56f6ff', tx - 5, 24, tx, fl, tx + 5, 24)
+   poly('#ffffff', tx - 2.5, 24, tx, fl - 14, tx + 2.5, 24)
+  }
+  for (const d of [-1, 1]) {
+   c.save(); c.scale(d, 1)
+   poly('#160d3d', 6, -26, 36, 18, 28, 30, 8, 20)
+   poly(paint, 9, -20, 32, 17, 25, 25, 9, 16)
+   poly('#ffcf44', 14, -6, 26, 14, 21, 18, 12, 4)
+   c.restore()
+  }
+  poly(gradient(-48, 26, '#ffffff', '#e6f2ff', '#9c8cff'), 0, -50, 13, -16, 10, 25, -10, 25, -13, -16)
+  c.strokeStyle = '#190f48'; c.lineWidth = 2; c.stroke()
+  glow(0, -6, 16, paint + 'aa')
+  disc(0, -6, 9, '#1b1140'); disc(0, -6, 6.5, '#fff'); disc(0, -6, 4, paint)
+ } else {
+  // Keşifçi Mk.1: classic sleek rocket
+  poly('#ff7840', -10, 24, 0, flameLen + 2, 10, 24)
+  poly('#ffe57d', -6, 24, 0, 52, 6, 24)
+  for (const d of [-1, 1]) {
+   c.save(); c.scale(d, 1)
+   poly('#130e41', 8, -8, 26, 11, 29, 36, 9, 26)
+   poly(paint, 10, -5, 24, 12, 26, 31, 10, 21)
+   c.restore()
+  }
+  block(-11, 21, 22, 9, '#564591')
+  c.beginPath()
+  c.moveTo(0, -45)
+  c.bezierCurveTo(20, -25, 17, 4, 12, 24)
+  c.lineTo(-12, 24)
+  c.bezierCurveTo(-17, 4, -20, -25, 0, -45)
+  c.fillStyle = gradient(-32, 28, '#ffffff', '#dfe8ff', '#8d88ef')
+  c.fill()
+  c.strokeStyle = '#190f48'
+  c.lineWidth = 2
+  c.stroke()
+  poly(paint, -11, -24, 0, -43, 11, -24)
+  disc(0, -6, 11, '#31215b')
+  disc(0, -6, 8, paint)
+  disc(-3, -9, 3, '#fff')
+  poly('#7668cd', 0, 6, -4, 28, 0, 36, 4, 28)
  }
- block(-11, 21, 22, 9, '#564591')
- c.beginPath()
- c.moveTo(0, -45)
- c.bezierCurveTo(20, -25, 17, 4, 12, 24)
- c.lineTo(-12, 24)
- c.bezierCurveTo(-17, 4, -20, -25, 0, -45)
- c.fillStyle = gradient(-32, 28, '#ffffff', '#dfe8ff', '#8d88ef')
- c.fill()
- c.strokeStyle = '#190f48'
- c.lineWidth = 2
- c.stroke()
- poly(paint, -11, -24, 0, -43, 11, -24)
- disc(0, -6, 11, '#31215b')
- disc(0, -6, 8, paint)
- disc(-3, -9, 3, '#fff')
- poly('#7668cd', 0, 6, -4, 28, 0, 36, 4, 28)
  c.restore()
 }
 

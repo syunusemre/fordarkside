@@ -340,6 +340,62 @@
  z-index: 4;
  white-space: nowrap;
 }
+#best {
+ width: 100%;
+ min-height: 28px;
+ margin-top: 6px;
+ font-size: 13px;
+ color: #cfc9f5;
+ justify-content: center;
+}
+.upg-card.active-card {
+ border-color: var(--pop);
+ background: #1a2346ee;
+}
+.ms-card {
+ display: flex;
+ align-items: center;
+ justify-content: space-between;
+ gap: 10px;
+ padding: 9px 12px;
+ margin: 6px 0;
+ border-radius: 14px;
+ background: #161338dd;
+ border: 1px solid #ffffff20;
+ text-align: left;
+}
+.ms-card.ready {
+ border-color: #ffcf44cc;
+ background: #292045ee;
+}
+.ms-card.done {
+ opacity: .55;
+}
+.ms-info strong {
+ font-size: 14px;
+ display: block;
+}
+.ms-info span {
+ font-size: 12px;
+ color: #c7c2ea;
+}
+#content .ms-claim {
+ width: auto;
+ min-width: 86px;
+ min-height: 36px;
+ margin: 0;
+ padding: 0 11px;
+ font-size: 13px;
+ flex-shrink: 0;
+}
+#content .ms-claim.ready {
+ background: #ffcf44;
+ color: #19102c;
+ border-color: #ffcf44;
+}
+#content .lvl-btn.cleared {
+ border-color: #5dff9e66;
+}
 
 @media (max-aspect-ratio: 1/1) {
  #buffs {

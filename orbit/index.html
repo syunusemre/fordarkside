@@ -1,6 +1,6 @@
 <!doctype html><html lang="tr"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#100e28">
-<title>Yıldız Rotası · fordarkside</title><link rel="icon" href="../mark.svg"><link rel="stylesheet" href="../arcade/style.css"><link rel="stylesheet" href="orbit.css?v=5"></head>
+<title>Yıldız Rotası · fordarkside</title><link rel="icon" href="../mark.svg"><link rel="stylesheet" href="../arcade/style.css"><link rel="stylesheet" href="orbit.css?v=6"></head>
 <body data-game="orbit">
 <canvas id="screen" aria-label="Yıldız Rotası"></canvas>
 <header id="nav">
@@ -16,7 +16,8 @@
   <div id="route"><button id="prev" aria-label="Önceki bölüm">‹</button><div id="route-pick" role="button" tabindex="0" aria-label="Bölüm seç"><small id="stage"></small><strong id="track"></strong></div><button id="next" aria-label="Sonraki bölüm">›</button></div>
   <p>Gemiyi sürükle, düşen silah ve güçlendiricileri topla. Meteorları aşağı düşmeden parçala!</p>
   <button class="cta" id="start">▶ &nbsp; Uçuşa başla</button>
-  <div id="below"><button id="shop">Hangar</button><b id="best"></b></div>
+  <div id="below"><button id="levels-btn">Bölümler</button><button id="shop">Hangar</button></div>
+  <div id="best"></div>
  </section>
 </main>
 <div id="hud" hidden>
@@ -33,8 +34,8 @@
 <div id="toast" role="status" hidden></div>
 <dialog id="panel"><button id="close" aria-label="Kapat">×</button><h2 id="heading"></h2><div id="content"></div></dialog>
 <script src="../cat/build/firebase.js?v=arc2"></script>
-<script src="levels.js?v=5"></script>
-<script src="audio.js?v=5"></script>
-<script src="profile.js?v=5"></script>
-<script src="game.js?v=5"></script>
+<script src="levels.js?v=6"></script>
+<script src="audio.js?v=6"></script>
+<script src="profile.js?v=6"></script>
+<script src="game.js?v=6"></script>
 </body></html>
