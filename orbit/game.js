@@ -610,29 +610,30 @@ function spawnWave() {
   const x = lanes.splice(Math.floor(rand(0, lanes.length)), 1)[0]
   const kind = pickWeightedKind(cfg.weights)
   const phase = rand(0, TAU)
+  const variant = Math.floor(Math.random() * 3)
   if (kind === 'drone') {
    a.rocks.push({
     x, y: -36, r: 22, kind: 'drone', hp: cfg.droneHp, maxHp: cfg.droneHp,
     dx: rand(-0.3, 0.3), spin: 0, v: (rand(0.13, 0.17) + ramp * 0.7) * speedBoost,
-    fire: rand(1.1, 1.9), flash: 0, phase
+    fire: rand(1.1, 1.9), flash: 0, phase, variant
    })
   } else if (kind === 'split') {
    a.rocks.push({
     x, y: -36, r: 25, kind: 'split', hp: 2, maxHp: 2,
     dx: rand(-0.24, 0.24), spin: rand(-1.9, 1.9), v: (rand(0.15, 0.2) + ramp * 0.85) * speedBoost,
-    flash: 0, phase
+    flash: 0, phase, variant
    })
   } else if (kind === 'heavy') {
    a.rocks.push({
     x, y: -36, r: 30, kind: 'heavy', hp: cfg.heavyHp, maxHp: cfg.heavyHp,
     dx: rand(-0.24, 0.24), spin: rand(-1.8, 1.8), v: (rand(0.135, 0.175) + ramp * 0.75) * speedBoost,
-    flash: 0, phase
+    flash: 0, phase, variant
    })
   } else {
    a.rocks.push({
     x, y: -36, r: 20, kind: 'rock', hp: 1, maxHp: 1,
     dx: rand(-0.26, 0.26), spin: rand(-2.1, 2.1), v: (rand(0.165, 0.22) + ramp) * speedBoost,
-    flash: 0, phase
+    flash: 0, phase, variant
    })
   }
  }
@@ -1097,139 +1098,19 @@ function update(dt) {
 }
 
 // --- Rendering ---
-// --- Cached PBR Planet + Crater Normal Map + Fresnel Atmospheric Scattering ---
-const planetCache = new Map()
-function seededRand(seed) {
- let s = (seed * 9301 + 49297) % 233280
- return () => { s = (s * 9301 + 49297) % 233280; return s / 233280 }
-}
-
-function getPlanetSprite(color, atmoCol, seed = 1) {
- const key = `${color}|${atmoCol}|${seed}`
- if (planetCache.has(key)) return planetCache.get(key)
- const S = 256, cx = S / 2, cy = S / 2, R = 92
- const off = document.createElement('canvas')
- off.width = S; off.height = S
- const g = off.getContext('2d')
- const rnd = seededRand(seed)
-
- // 1) Base PBR diffuse sphere (sun at top-left)
- const base = g.createRadialGradient(cx - R * 0.36, cy - R * 0.36, R * 0.08, cx, cy, R)
- base.addColorStop(0, '#f4fdff')
- base.addColorStop(0.28, color)
- base.addColorStop(0.74, '#241852')
- base.addColorStop(1, '#080614')
- g.fillStyle = base
- g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.fill()
-
- // Clip surface details to sphere
- g.save()
- g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.clip()
-
- // 2) Atmospheric cloud / terrain bands
- for (let i = -5; i <= 5; i++) {
-  const by = cy + i * R * 0.17 + (rnd() - 0.5) * 6
-  const bh = R * (0.04 + rnd() * 0.09)
-  g.fillStyle = i % 2 ? 'rgba(255,255,255,0.11)' : 'rgba(10,6,28,0.18)'
-  g.fillRect(cx - R, by, R * 2, bh)
- }
-
- // 3) Procedural normal-shaded craters (lit rim facing sun + shadowed inner basin)
- for (let i = 0; i < 18; i++) {
-  const ang = rnd() * TAU
-  const dist = Math.sqrt(rnd()) * R * 0.84
-  const x = cx + Math.cos(ang) * dist
-  const y = cy + Math.sin(ang) * dist
-  const cr = 4 + rnd() * 13
-  // Shadowed inner side (top-left of crater bowl)
-  g.fillStyle = 'rgba(6,4,18,0.34)'
-  g.beginPath(); g.arc(x - cr * 0.12, y - cr * 0.12, cr, 0, TAU); g.fill()
-  // Lit opposite inner wall (bottom-right rim catching sunlight)
-  g.strokeStyle = 'rgba(255,255,255,0.26)'
-  g.lineWidth = Math.max(1, cr * 0.16)
-  g.beginPath(); g.arc(x, y, cr * 0.92, -0.35, 1.85); g.stroke()
-  // Soft crater floor
-  g.fillStyle = 'rgba(0,0,0,0.14)'
-  g.beginPath(); g.arc(x, y, cr * 0.72, 0, TAU); g.fill()
- }
-
- // 4) Subtle PBR specular glint on sun-lit hemisphere
- const spec = g.createRadialGradient(cx - R * 0.42, cy - R * 0.4, 2, cx - R * 0.42, cy - R * 0.4, R * 0.55)
- spec.addColorStop(0, 'rgba(255,255,255,0.32)')
- spec.addColorStop(1, 'rgba(255,255,255,0)')
- g.fillStyle = spec
- g.fillRect(cx - R, cy - R, R * 2, R * 2)
-
- // 5) Deep day/night terminator shadow (right/bottom dark hemisphere)
- const night = g.createRadialGradient(cx - R * 0.45, cy - R * 0.42, R * 0.52, cx + R * 0.2, cy + R * 0.2, R * 1.32)
- night.addColorStop(0, 'rgba(0,0,0,0)')
- night.addColorStop(0.55, 'rgba(6,4,20,0.42)')
- night.addColorStop(0.85, 'rgba(4,3,15,0.86)')
- night.addColorStop(1, 'rgba(2,2,10,0.95)')
- g.fillStyle = night
- g.fillRect(cx - R, cy - R, R * 2, R * 2)
-
- // 6) Fresnel Atmospheric Scattering inner rim (strongest on sun-lit limb)
- const fresnel = g.createRadialGradient(cx, cy, R * 0.76, cx, cy, R)
- fresnel.addColorStop(0, 'rgba(255,255,255,0)')
- fresnel.addColorStop(0.75, atmoCol + '55')
- fresnel.addColorStop(1, '#ffffffcc')
- g.globalCompositeOperation = 'lighter'
- g.fillStyle = fresnel
- g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.fill()
-
- g.restore()
-
- // 7) Soft outer Rayleigh scattering halo
- g.globalCompositeOperation = 'lighter'
- const halo = g.createRadialGradient(cx - R * 0.14, cy - R * 0.14, R * 0.88, cx, cy, R * 1.34)
- halo.addColorStop(0, atmoCol + '88')
- halo.addColorStop(0.45, atmoCol + '28')
- halo.addColorStop(1, atmoCol + '00')
- g.fillStyle = halo
- g.beginPath(); g.arc(cx, cy, R * 1.34, 0, TAU); g.fill()
-
- if (planetCache.size > 24) planetCache.clear()
- planetCache.set(key, off)
- return off
-}
-
 function planet(x, y, r, color, atmoCol, seed = 1) {
- const atmo = atmoCol || color
- const sprite = getPlanetSprite(color, atmo, seed)
- c.save()
- c.translate(x, y)
- c.rotate(-0.28)
- // Back half of planetary ring
- c.lineWidth = r * 0.088
- c.strokeStyle = atmo + '77'
- c.beginPath(); c.ellipse(0, 0, r * 1.56, r * 0.27, 0, Math.PI, TAU); c.stroke()
- c.lineWidth = r * 0.032
- c.strokeStyle = '#ffffff66'
- c.beginPath(); c.ellipse(0, 0, r * 1.42, r * 0.24, 0, Math.PI, TAU); c.stroke()
-
- // Draw cached PBR + Crater + Fresnel sphere
- const drawR = r * (128 / 92)
- c.drawImage(sprite, -drawR, -drawR, drawR * 2, drawR * 2)
-
- // Subtle ring shadow cast across equator
- c.strokeStyle = 'rgba(4,3,16,0.35)'
- c.lineWidth = r * 0.055
- c.beginPath(); c.ellipse(0, r * 0.06, r * 0.96, r * 0.16, 0, 0.15, Math.PI - 0.15); c.stroke()
-
- // Front half of planetary ring with bloom highlight
- c.lineWidth = r * 0.088
- c.strokeStyle = atmo + 'aa'
- c.beginPath(); c.ellipse(0, 0, r * 1.56, r * 0.27, 0, 0, Math.PI); c.stroke()
- c.lineWidth = r * 0.032
- c.strokeStyle = '#ffffffaa'
- c.beginPath(); c.ellipse(0, 0, r * 1.42, r * 0.24, 0, 0, Math.PI); c.stroke()
- c.restore()
+ OrbitRender.drawPlanet(c, x, y, r, color, atmoCol, seed)
 }
 
 function rocket(x, y, k, angle) {
  const paint = meta.colors[profile.skin] || meta.colors[0]
  const shipId = profile.ship || 0
+ // Directional shadow-map drop shadow + Ambient Occlusion under ship
+ c.save()
+ c.fillStyle = 'rgba(2,1,12,0.34)'
+ c.beginPath(); c.ellipse(x + 9 * k, y + 12 * k, 22 * k, 32 * k, angle, 0, TAU); c.fill()
+ c.restore()
+
  c.save()
  c.translate(x, y)
  c.rotate(angle)
@@ -1375,9 +1256,17 @@ function drawDrone(b) {
  c.save()
  c.translate(sx(b.x), b.y)
  const flash = b.flash > 0.2
+ // Directional drop shadow + AO
+ c.fillStyle = 'rgba(2,1,10,0.42)'
+ c.beginPath(); c.ellipse(6, 7, 21, 18, 0, 0, TAU); c.fill()
  glow(0, 0, 34, '#ff356655')
- poly(flash ? '#ffffff' : '#ff4d79', 0, -22, 22, -4, 15, 18, -15, 18, -22, -4)
- poly(flash ? '#ffffff' : '#261442', 0, -14, 13, -2, 8, 12, -8, 12, -13, -2)
+ poly(flash ? '#ffffff' : gradient(-22, 18, '#ff8aa8', '#ff4d79', '#6e1634'), 0, -22, 22, -4, 15, 18, -15, 18, -22, -4)
+ poly(flash ? '#ffffff' : '#1b0e33', 0, -14, 13, -2, 8, 12, -8, 12, -13, -2)
+ // Metallic sun specular edge on top-left wing
+ if (!flash) {
+  c.strokeStyle = 'rgba(255,255,255,0.45)'; c.lineWidth = 1.6
+  c.beginPath(); c.moveTo(-21, -4); c.lineTo(0, -21); c.stroke()
+ }
  disc(0, 0, 6, flash ? '#fff' : '#ffcf44')
  if (b.hp < b.maxHp) {
   block(-16, -29, 32, 4, '#00000088')
@@ -1391,6 +1280,9 @@ function drawBoss(B) {
  c.save()
  c.translate(bx, B.y)
  const flash = B.flash > 0.2
+ // Directional shadow-map + AO under Boss hull
+ c.fillStyle = 'rgba(2,1,12,0.48)'
+ c.beginPath(); c.ellipse(10, 12, B.r * 1.15, B.r * 0.9, 0, 0, TAU); c.fill()
  glow(0, 0, B.r * 2.1, B.col + '55')
  c.save()
  c.rotate(clock * 1.1)
@@ -1478,24 +1370,8 @@ function draw(home) {
   c.translate(rand(-shake, shake), rand(-shake, shake))
  }
 
- block(-20, -20, W + 40, H + 40, gradient(0, H, ...pal))
- glow(W * 0.86, H * 0.64, H * 0.72, cfg.glowCol)
- glow(W * 0.1, H * 0.52, H * 0.51, '#356ffd70')
-
  const starSpeed = home ? 6 : (a.buffs?.slow?.t > 0 ? 28 : (cfg.anomaly?.id === 'overdrive' ? 110 : 66))
- for (const [x, y, k] of stars) {
-  const py = (y * H + clock * starSpeed * (k + 0.18)) % H
-  const px = x * W
-  block(px, py, k * 2 + 0.35, k * (home ? 2 : 4.8) + 0.4, k > 0.6 ? '#fffcdf' : '#b7acffa6')
-  if (k > 0.945) {
-   // Subtle diffraction star-glint + bloom
-   withBloom(() => {
-    glow(px + 1, py + 1, 7, k > 0.97 ? '#ffe8a888' : '#9eeeff88')
-    block(px - 4, py + 0.5, 10, 1, '#ffffffcc')
-    block(px + 0.5, py - 4, 1, 10, '#ffffffcc')
-   })
-  }
- }
+ OrbitRender.drawBackdrop(c, W, H, cfg, stars, clock, home, starSpeed)
 
  const prog = home ? 0 : (a.endless ? (Math.sin(clock * 0.15) * 0.5 + 0.5) * 0.5 : a.progress)
  planet(
@@ -1600,25 +1476,10 @@ function draw(home) {
   if (b.kind === 'drone') { drawDrone(b); continue }
   const bx = sx(b.x)
   if (b.y > H * 0.74) glow(bx, b.y, b.r * 1.65, '#ff335566')
-  c.save()
-  c.translate(bx, b.y)
-  c.rotate(b.spin * t)
-  const r = b.r
-  const flash = b.flash > 0.2
-  const fill = flash
-   ? '#ffffff'
-   : (b.kind === 'split'
-    ? gradient(-r, r, '#e6b8ff', '#9c4dcc', '#3b185f')
-    : gradient(-r, r, '#ffc199', b.maxHp > 1 ? '#b54c64' : '#805280', '#362054'))
-  poly(fill, -r, -5, -r * 0.5, -r, r * 0.42, -r, r, -6, r * 0.76, r * 0.6, 1, r, -r * 0.77, r * 0.63)
-  if (!flash) {
-   disc(-r * 0.29, -4, r * 0.31, '#49204091')
-   disc(r * 0.34, 6, r * 0.2, '#4521569a')
-  }
-  c.restore()
+  OrbitRender.drawRock(c, bx, b.y, b.r, b.kind, b.variant || 0, b.spin * t, b.flash)
   if (b.maxHp > 1 && b.hp < b.maxHp) {
-   block(bx - 16, b.y - r - 9, 32, 4, '#00000088')
-   block(bx - 16, b.y - r - 9, 32 * (b.hp / b.maxHp), 4, b.kind === 'split' ? '#d18cff' : '#ffad69')
+   block(bx - 16, b.y - b.r - 9, 32, 4, '#00000088')
+   block(bx - 16, b.y - b.r - 9, 32 * (b.hp / b.maxHp), 4, b.kind === 'split' ? '#d18cff' : '#ffad69')
   }
  }
 
