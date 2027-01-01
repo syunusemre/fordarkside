@@ -15,7 +15,7 @@ const UPGRADES = [
  { id: 'fire', name: 'Lazer Hızı', desc: 'Daha hızlı otomatik ateş', costs: [40, 90, 170, 280] },
  { id: 'shield', name: 'Kalkan Gücü', desc: 'Daha uzun kalkan ve hızlı dolum', costs: [45, 95, 180, 300] },
  { id: 'hull', name: 'Gövde Zırhı', desc: 'Ekstra can ve koruma süresi', costs: [60, 130, 240, 400] },
- { id: 'magnet', name: 'Yıldız Mıknatısı', desc: 'Yakındaki yıldızları otomatik çeker', costs: [35, 80, 150, 250] }
+ { id: 'magnet', name: 'Ödül Mıknatısı', desc: 'Düşen silah ve ödül kapsüllerini çeker', costs: [35, 80, 150, 250] }
 ]
 
 const blank = () => ({

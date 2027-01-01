@@ -11,11 +11,17 @@ const sx = x => W / 2 + x * widthLimit()
 const shipY = () => H - Math.max(138, H * 0.22)
 
 const POWER_META = {
- spread: { icon: '⚡', label: 'ÇİFT LAZER', label3: 'ÜÇLÜ LAZER', col: '#56f6ff' },
- rapid: { icon: '🔥', label: 'HIZLI ATEŞ', col: '#ff9644' },
- magnet: { icon: '🧲', label: 'MIKNATIS', col: '#c77dff' },
- heal: { icon: '♥', label: 'TAMİR +1', col: '#5dff9e' }
+ beam:    { icon: '🔆', short: 'Işın',    label: 'IŞIN SİLAHI!',     col: '#4dfcff', dur: 5 },
+ flame:   { icon: '☄️', short: 'Alev',    label: 'ALEV SİLAHI!',     col: '#ff6a2b', dur: 7 },
+ spread:  { icon: '⚡', short: 'Lazer',   label: 'ÇİFT LAZER!',      label3: 'ÜÇLÜ LAZER!', col: '#56f6ff', dur: 9 },
+ rapid:   { icon: '🔥', short: 'Hızlı',   label: 'HIZLI ATEŞ!',      col: '#ffaa33', dur: 8 },
+ missile: { icon: '🚀', short: 'Füze',    label: 'GÜDÜMLÜ FÜZE!',    col: '#d57bff', dur: 7 },
+ slow:    { icon: '❄️', short: 'Yavaş',   label: 'ZAMAN YAVAŞLADI!', col: '#7dd3ff', dur: 6 },
+ shield:  { icon: '🛡️', short: 'Kalkan',  label: 'SÜPER KALKAN!',    col: '#62ffe8', dur: 5 },
+ heal:    { icon: '♥',  short: 'Tamir',   label: 'TAMİR +1 ♥',       col: '#5dff9e', dur: 0 }
 }
+
+const TIMED_BUFFS = ['beam', 'flame', 'spread', 'rapid', 'missile', 'slow']
 
 function resize() {
  const w = innerWidth, h = innerHeight
@@ -56,14 +62,14 @@ function burst(x, y, col, n = 15, spd = 160) {
  for (let i = 0; i < n; i++) {
   const ang = Math.random() * TAU
   const v = rand(spd * 0.25, spd)
-  fx.push({ x, y, col, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, life: rand(0.18, 0.65), size: rand(2.5, 6.5) })
+  fx.push({ x, y, col, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, life: rand(0.18, 0.62), size: rand(2.5, 6.2) })
  }
 }
 function addRing(x, y, col, maxR = 65) {
  rings.push({ x, y, col, r: 8, maxR, life: 0.36, maxLife: 0.36 })
 }
 function addFloat(x, y, text, col = '#fff', size = 14) {
- floats.push({ x, y, text, col, size, life: 0.85, maxLife: 0.85 })
+ floats.push({ x, y, text, col, size, life: 0.9, maxLife: 0.9 })
 }
 function addShake(amount) {
  shake = Math.max(shake, amount)
@@ -105,11 +111,11 @@ function getStats() {
  const u = profile.upgrades || { fire: 0, shield: 0, hull: 0, magnet: 0 }
  return {
   fireRate: Math.max(0.125, 0.23 - (u.fire || 0) * 0.024),
-  shieldDur: 2.8 + (u.shield || 0) * 0.5,
-  shieldCd: Math.max(6.4, 10 - (u.shield || 0) * 0.8),
-  maxHp: [3, 4, 4, 5, 6][u.hull || 0] || 3,
-  safeDur: 1.7 + ((u.hull || 0) >= 2 ? 0.35 : 0) + ((u.hull || 0) >= 4 ? 0.25 : 0),
-  magnetR: [0, 85, 135, 190, 250][u.magnet || 0] || 0
+  shieldDur: 3.0 + (u.shield || 0) * 0.5,
+  shieldCd: Math.max(6.2, 10 - (u.shield || 0) * 0.8),
+  maxHp: [4, 5, 5, 6, 7][u.hull || 0] || 4,
+  safeDur: 1.8 + ((u.hull || 0) >= 2 ? 0.35 : 0) + ((u.hull || 0) >= 4 ? 0.25 : 0),
+  magnetR: [45, 110, 165, 220, 280][u.magnet || 0] || 45
  }
 }
 
@@ -138,25 +144,41 @@ function start() {
   hp: st.maxHp,
   maxHp: st.maxHp,
   safe: 0,
+  leakGrace: 0,
+  bottomFlash: 0,
   stats: st,
   rocks: [],
   shots: [],
+  flames: [],
+  missiles: [],
   eShots: [],
   pickups: [],
   boss: null,
   bossDone: false,
-  nextBossAt: endless ? 42 : 0,
-  next: 0.9,
-  fire: 0.22,
-  span: endless ? 42 : 35 + level * 10,
+  nextBossAt: endless ? 46 : 0,
+  next: 1.1,
+  nextPickup: rand(4.5, 8.0),
+  fire: 0.2,
+  flameTick: 0,
+  beamTick: 0,
+  missileTick: 0,
+  span: endless ? 46 : 38 + level * 10,
   combo: 0,
   maxCombo: 0,
   comboTimer: 0,
-  buffs: { spread: 0, spreadLv: 0, rapid: 0, magnet: 0 },
+  buffs: {
+   beam: { t: 0, max: POWER_META.beam.dur },
+   flame: { t: 0, max: POWER_META.flame.dur },
+   spread: { t: 0, max: POWER_META.spread.dur, lv: 0 },
+   rapid: { t: 0, max: POWER_META.rapid.dur },
+   missile: { t: 0, max: POWER_META.missile.dur },
+   slow: { t: 0, max: POWER_META.slow.dur }
+  },
   label: meta.tracks[level]
  }
  $('combo').hidden = true
  $('buffs').replaceChildren()
+ lastBuffDom = ''
  view('play')
 }
 $('start').onclick = start
@@ -164,7 +186,7 @@ $('start').onclick = start
 function finish(win) {
  if (mode !== 'play') return
  const score = Math.floor(run.score + (win ? 500 + level * 150 : 0))
- const gold = run.coins + Math.floor(score / 160) + (win ? 30 + level * 10 : 0)
+ const gold = run.coins + Math.floor(score / 150) + (win ? 30 + level * 10 : 0)
  const record = score > profile.best
  const trackLabel = run.endless ? 'Sonsuz · Dalga ' + run.wave : meta.tracks[level]
  commit({ type: 'run', score, gold, win, endless: run.endless })
@@ -212,7 +234,7 @@ window.addEventListener('blur', pause)
 
 function activate() {
  if (mode === 'play' && run.power >= 1) {
-  run.active = run.stats.shieldDur
+  run.active = Math.max(run.active, run.stats.shieldDur)
   run.power = 0
   window.OrbitAudio?.shield()
   addRing(sx(run.x), shipY(), '#62ffe8', 90)
@@ -260,14 +282,14 @@ function steer(x, dt, speed) {
  return clamp(x + clamp(goal == null ? dir : ((goal - x) * 9), -1, 1) * speed * dt, -1, 1)
 }
 
-// --- Combo & Scoring ---
+// --- Combo, Damage & Rewards ---
 function comboMult() {
  return 1 + Math.min(4, Math.floor(run.combo / 5))
 }
 function bumpCombo(x, y, baseScore, labelCol = '#fff') {
  run.combo++
  run.maxCombo = Math.max(run.maxCombo, run.combo)
- run.comboTimer = 3.2
+ run.comboTimer = 3.6
  const m = comboMult()
  const pts = Math.round(baseScore * m)
  run.score += pts
@@ -290,27 +312,46 @@ function hurtShip(a, y) {
  a.combo = 0
  a.comboTimer = 0
  lastMult = 1
- addShake(11)
+ addShake(10)
  window.OrbitAudio?.hurt()
- burst(sx(a.x), y, '#ff536a', 26, 200)
- addRing(sx(a.x), y, '#ff536a', 75)
+ burst(sx(a.x), y, '#ff536a', 24, 190)
+ addRing(sx(a.x), y, '#ff536a', 72)
  addFloat(sx(a.x), y - 34, '-1 ♥', '#ff536a', 17)
+}
+function meteorLeaked(a, bx) {
+ if (a.leakGrace > 0) return
+ a.hp--
+ a.leakGrace = 0.45
+ a.bottomFlash = 0.65
+ a.combo = 0
+ a.comboTimer = 0
+ lastMult = 1
+ addShake(8)
+ window.OrbitAudio?.leak()
+ addFloat(clamp(bx, 60, W - 60), H - 34, '-1 ♥ KAÇTI!', '#ff536a', 16)
 }
 
 // --- Spawning ---
-function maybeDropPickup(x, y, chance) {
- if (Math.random() > chance) return
- const pool = ['spread', 'rapid', 'magnet']
+function pickRandomPowerKind() {
+ const pool = ['spread', 'spread', 'rapid', 'rapid', 'beam', 'flame', 'flame', 'missile', 'slow', 'shield']
  if (run.hp < run.maxHp) pool.push('heal', 'heal')
  else pool.push('heal')
- const kind = pool[Math.floor(Math.random() * pool.length)]
- run.pickups.push({ x, y, kind, vy: 115, spin: 0 })
+ return pool[Math.floor(Math.random() * pool.length)]
+}
+
+function spawnPickupAt(x, y) {
+ const kind = pickRandomPowerKind()
+ run.pickups.push({ x: clamp(x, -0.86, 0.86), y, kind, vy: 82, spin: 0 })
+}
+
+function maybeDropPickup(x, y, chance) {
+ if (Math.random() <= chance) spawnPickupAt(x, y)
 }
 
 function spawnBoss() {
  const a = run
  const tier = a.endless ? a.wave : level + 1
- const maxHp = a.endless ? 38 + tier * 18 : [32, 48, 66][level]
+ const maxHp = a.endless ? 36 + tier * 16 : [30, 44, 60][level]
  const col = ['#57bfff', '#57ffd9', '#ff5575', '#c77dff'][a.endless ? (tier % 4) : level]
  a.boss = {
   name: a.endless ? meta.bossNames[3] + ' Mk.' + tier : meta.bossNames[level],
@@ -320,57 +361,122 @@ function spawnBoss() {
   r: 44,
   hp: maxHp,
   maxHp,
-  dx: 0.42 + tier * 0.06,
-  fire: 1.4,
+  dx: 0.34 + tier * 0.05,
+  fire: 1.6,
   pattern: 0,
   flash: 0,
   col,
   tier
  }
  window.OrbitAudio?.bossWarn()
- addShake(8)
+ addShake(7)
  addFloat(W / 2, H * 0.34, '⚠ ' + a.boss.name.toUpperCase(), '#ff6b8b', 20)
 }
 
 function spawnWave() {
  const a = run
- const diff = a.endless ? Math.min(3.5, 0.5 + t / 32) : level
- a.next = Math.max(0.32, rand(0.56, 0.84) - diff * 0.085)
- const count = 1 + Math.floor(rand(0, 2.2 + diff * 0.32))
- const lanes = [-0.88, -0.44, 0, 0.44, 0.88]
+ const diff = a.endless ? Math.min(3.2, 0.4 + t / 42) : level
+ // Slower, fairer spawn cadence
+ a.next = Math.max(0.68, rand(1.18, 1.68) - diff * 0.14)
+ const count = 1 + Math.floor(rand(0, 1.55 + diff * 0.24))
+ const lanes = [-0.84, -0.42, 0, 0.42, 0.84]
 
  for (let j = 0; j < count; j++) {
   if (!lanes.length) break
   const x = lanes.splice(Math.floor(rand(0, lanes.length)), 1)[0]
-  if (j === 0 && Math.random() < 0.55) {
-   a.rocks.push({
-    x, y: -32, r: 14, kind: 'star', hp: 1, maxHp: 1,
-    dx: 0, spin: rand(-2.5, 2.5), v: rand(0.24, 0.31) + diff * 0.032, flash: 0
-   })
-   continue
-  }
   const roll = Math.random()
-  if (roll < 0.13 + diff * 0.045) {
-   // Enemy drone that shoots plasma bolts
+  if (roll < 0.11 + diff * 0.035) {
+   // Enemy drone
    const hp = diff >= 2 ? 3 : 2
    a.rocks.push({
     x, y: -36, r: 22, kind: 'drone', hp, maxHp: hp,
-    dx: rand(-0.42, 0.42), spin: 0, v: rand(0.16, 0.22) + diff * 0.02,
-    fire: rand(0.9, 1.8), flash: 0
+    dx: rand(-0.24, 0.24), spin: 0, v: rand(0.088, 0.12) + diff * 0.012,
+    fire: rand(1.2, 2.2), flash: 0
    })
-  } else if (roll < 0.27 + diff * 0.05) {
+  } else if (roll < 0.24 + diff * 0.04) {
    // Splitting asteroid
    a.rocks.push({
     x, y: -36, r: 25, kind: 'split', hp: 2, maxHp: 2,
-    dx: rand(-0.28, 0.28), spin: rand(-2, 2), v: rand(0.22, 0.29) + diff * 0.032, flash: 0
+    dx: rand(-0.18, 0.18), spin: rand(-1.6, 1.6), v: rand(0.105, 0.14) + diff * 0.014, flash: 0
    })
   } else {
-   const heavy = Math.random() < 0.24 + diff * 0.09
+   const heavy = Math.random() < 0.22 + diff * 0.07
    const hp = heavy ? (diff >= 2 ? 4 : 3) : 1
    a.rocks.push({
     x, y: -36, r: heavy ? 30 : 20, kind: heavy ? 'heavy' : 'rock', hp, maxHp: hp,
-    dx: rand(-0.34, 0.34), spin: rand(-2.2, 2.2), v: rand(0.24, 0.33) + diff * 0.038 + t * 0.0012, flash: 0
+    dx: rand(-0.2, 0.2), spin: rand(-1.8, 1.8),
+    v: (heavy ? rand(0.095, 0.128) : rand(0.115, 0.155)) + diff * 0.016 + Math.min(0.035, t * 0.0005),
+    flash: 0
    })
+  }
+ }
+}
+
+function damageRock(a, b, dmg, hitX, hitY) {
+ if (b.dead) return
+ b.hp -= dmg
+ b.flash = 1
+ if (b.hp <= 0) {
+  const bx = sx(b.x)
+  const big = b.kind === 'heavy' || b.kind === 'drone'
+  window.OrbitAudio?.explode(big)
+  if (big) addShake(4.5)
+  burst(bx, b.y, b.kind === 'drone' ? '#ff668f' : (b.kind === 'split' ? '#c77dff' : '#ffad69'), big ? 18 : 12)
+  if (big) addRing(bx, b.y, b.kind === 'drone' ? '#ff668f' : '#ffad69', 50)
+  const base = b.kind === 'drone' ? 95 : b.kind === 'heavy' ? 70 : b.kind === 'split' ? 50 : 25
+  const coinDrop = b.kind === 'drone' ? 4 : b.kind === 'heavy' ? 3 : b.kind === 'split' ? 2 : 1
+  a.coins += coinDrop
+  bumpCombo(bx, b.y, base, '#ffd485')
+  if (b.kind === 'drone') maybeDropPickup(b.x, b.y, 0.4)
+  else if (b.kind === 'heavy') maybeDropPickup(b.x, b.y, 0.3)
+  else if (b.kind === 'split') {
+   for (const dir of [-1, 1]) {
+    a.rocks.push({
+     x: clamp(b.x + dir * 0.08, -0.9, 0.9), y: b.y, r: 14, kind: 'rock', hp: 1, maxHp: 1,
+     dx: dir * rand(0.22, 0.36), spin: dir * 3.2, v: b.v * 1.12, flash: 0
+    })
+   }
+   maybeDropPickup(b.x, b.y, 0.22)
+  } else {
+   maybeDropPickup(b.x, b.y, 0.1)
+  }
+  b.dead = true
+ } else {
+  window.OrbitAudio?.hit()
+  burst(hitX, hitY, '#ffe5b4', 4, 85)
+ }
+}
+
+function damageBoss(a, dmg, hitX, hitY) {
+ const B = a.boss
+ if (!B) return
+ B.hp -= dmg
+ B.flash = 1
+ window.OrbitAudio?.hit()
+ burst(hitX, hitY, B.col, 5, 100)
+ if (B.hp <= 0) {
+  const bx = sx(B.x)
+  const bonus = 450 + B.tier * 180
+  const bonusGold = 25 + B.tier * 10
+  a.score += bonus
+  a.coins += bonusGold
+  window.OrbitAudio?.bossDown()
+  addShake(15)
+  burst(bx, B.y, B.col, 40, 250)
+  burst(bx, B.y, '#ffe674', 24, 200)
+  addRing(bx, B.y, B.col, 130)
+  addRing(bx, B.y, '#ffe674', 90)
+  addFloat(bx, B.y, '+' + bonus + ' PUAN!', '#ffe674', 20)
+  addFloat(bx, B.y + 24, '+' + bonusGold + ' ●', '#5dff9e', 16)
+  a.eShots = []
+  a.boss = null
+  if (a.endless) {
+   a.wave++
+   a.nextBossAt = t + 46
+   if (a.hp < a.maxHp) { a.hp++; addFloat(sx(a.x), shipY() - 40, 'DALGA TAMİRİ +1 ♥', '#5dff9e', 15) }
+  } else {
+   a.bossDone = true
+   setTimeout(() => { if (mode === 'play') finish(true) }, 750)
   }
  }
 }
@@ -379,19 +485,29 @@ function spawnWave() {
 function update(dt) {
  const a = run, y = shipY(), st = a.stats
  const prev = a.x
- a.x = steer(a.x, dt, 540 / widthLimit())
+ a.x = steer(a.x, dt, 550 / widthLimit())
  a.bank += (clamp((a.x - prev) * 20, -0.36, 0.36) - a.bank) * dt * 9
+
+ const shipPx = sx(a.x)
+ const timeScale = a.buffs.slow.t > 0 ? 0.42 : 1
 
  // Engine exhaust trail
  if (Math.random() < 0.7) {
-  trails.push({ x: sx(a.x) + rand(-4, 4), y: y + 26, r: rand(3, 6), life: 0.28, col: a.buffs.rapid > 0 ? '#ff9644' : '#56f6ff' })
+  const tCol = a.buffs.flame.t > 0 ? '#ff6a2b' : a.buffs.beam.t > 0 ? '#4dfcff' : a.buffs.rapid.t > 0 ? '#ffaa33' : '#56f6ff'
+  trails.push({ x: shipPx + rand(-4, 4), y: y + 26, r: rand(3, 6), life: 0.28, col: tCol })
  }
 
  // Timers
  a.score += dt * 10
  a.safe = Math.max(0, a.safe - dt)
+ a.leakGrace = Math.max(0, a.leakGrace - dt)
+ a.bottomFlash = Math.max(0, a.bottomFlash - dt * 1.4)
  a.fire -= dt
- a.next -= dt
+ a.flameTick -= dt
+ a.beamTick -= dt
+ a.missileTick -= dt
+ a.next -= dt * timeScale
+ a.nextPickup -= dt
  a.active = Math.max(0, a.active - dt)
  a.power = Math.min(1, a.power + dt / st.shieldCd)
  shake = Math.max(0, shake - dt * 28)
@@ -401,17 +517,24 @@ function update(dt) {
   if (a.comboTimer <= 0) { a.combo = 0; lastMult = 1 }
  }
 
- for (const k of ['spread', 'rapid', 'magnet']) {
-  if (a.buffs[k] > 0) {
-   a.buffs[k] = Math.max(0, a.buffs[k] - dt)
-   if (k === 'spread' && a.buffs.spread <= 0) a.buffs.spreadLv = 0
+ // Tick timed buffs
+ for (const k of TIMED_BUFFS) {
+  if (a.buffs[k].t > 0) {
+   a.buffs[k].t = Math.max(0, a.buffs[k].t - dt)
+   if (k === 'spread' && a.buffs.spread.t <= 0) a.buffs.spread.lv = 0
   }
+ }
+
+ // Random falling power-ups from the top!
+ if (a.nextPickup <= 0) {
+  a.nextPickup = rand(5.5, 10.5)
+  spawnPickupAt(rand(-0.82, 0.82), -26)
  }
 
  // Progress & Boss trigger
  if (a.endless) {
   if (!a.boss) {
-   const seg = 42
+   const seg = 46
    const elapsed = t - (a.nextBossAt - seg)
    a.progress = clamp(elapsed / seg, 0, 1)
    a.label = 'Dalga ' + a.wave + ' · ' + Math.ceil(Math.max(0, a.nextBossAt - t)) + ' sn'
@@ -431,33 +554,137 @@ function update(dt) {
   }
  }
 
- // Auto-fire
+ // --- WEAPONS ---
+ // 1) Continuous Beam Weapon (Işın Silahı - 5s)
+ if (a.buffs.beam.t > 0 && a.beamTick <= 0) {
+  a.beamTick = 0.085
+  window.OrbitAudio?.beam()
+  const beamHalfW = 20
+  for (const b of a.rocks) {
+   if (b.dead || b.y > y - 10) continue
+   if (Math.abs(sx(b.x) - shipPx) < b.r + beamHalfW) {
+    damageRock(a, b, 1, sx(b.x), b.y)
+   }
+  }
+  if (a.boss && Math.abs(sx(a.boss.x) - shipPx) < a.boss.r + beamHalfW) {
+   damageBoss(a, 1, shipPx, a.boss.y + a.boss.r * 0.6)
+  }
+ }
+
+ // 2) Flame Weapon (Alev Silahı - 7s)
+ if (a.buffs.flame.t > 0 && a.flameTick <= 0) {
+  a.flameTick = a.buffs.rapid.t > 0 ? 0.065 : 0.095
+  window.OrbitAudio?.flame()
+  for (let i = 0; i < 2; i++) {
+   a.flames.push({
+    x: shipPx + rand(-10, 10),
+    y: y - 34,
+    vx: rand(-95, 95),
+    vy: rand(-520, -400),
+    r: rand(12, 19),
+    life: 0.46,
+    maxLife: 0.46
+   })
+  }
+ }
+
+ // 3) Homing Missiles (Güdümlü Füze - 7s)
+ if (a.buffs.missile.t > 0 && a.missileTick <= 0) {
+  a.missileTick = a.buffs.rapid.t > 0 ? 0.42 : 0.6
+  window.OrbitAudio?.missile()
+  a.missiles.push({ x: shipPx - 14, y: y - 24, vx: -70, vy: -260, life: 3.2 })
+  a.missiles.push({ x: shipPx + 14, y: y - 24, vx: 70, vy: -260, life: 3.2 })
+ }
+
+ // 4) Standard / Spread / Rapid Lasers
  if (a.fire <= 0) {
-  const rate = a.buffs.rapid > 0 ? st.fireRate * 0.57 : st.fireRate
+  const rate = a.buffs.rapid.t > 0 ? st.fireRate * 0.54 : st.fireRate
   a.fire = rate
-  const sp = a.buffs.spread > 0 ? a.buffs.spreadLv : 0
-  window.OrbitAudio?.laser(sp > 0)
+  const sp = a.buffs.spread.t > 0 ? a.buffs.spread.lv : 0
+  if (a.buffs.beam.t <= 0 && a.buffs.flame.t <= 0) window.OrbitAudio?.laser(sp > 0)
   if (sp >= 2) {
    a.shots.push({ x: a.x, y: y - 38, vx: 0, vy: -840 })
-   a.shots.push({ x: a.x - 0.04, y: y - 32, vx: -0.26, vy: -810 })
-   a.shots.push({ x: a.x + 0.04, y: y - 32, vx: 0.26, vy: -810 })
+   a.shots.push({ x: a.x - 0.04, y: y - 32, vx: -0.25, vy: -810 })
+   a.shots.push({ x: a.x + 0.04, y: y - 32, vx: 0.25, vy: -810 })
   } else if (sp === 1) {
-   a.shots.push({ x: a.x - 0.045, y: y - 34, vx: -0.05, vy: -820 })
-   a.shots.push({ x: a.x + 0.045, y: y - 34, vx: 0.05, vy: -820 })
+   a.shots.push({ x: a.x - 0.045, y: y - 34, vx: -0.04, vy: -820 })
+   a.shots.push({ x: a.x + 0.045, y: y - 34, vx: 0.04, vy: -820 })
   } else {
    a.shots.push({ x: a.x, y: y - 36, vx: 0, vy: -820 })
   }
  }
 
  // Spawn normal waves when no boss is active
- if (!a.boss && !a.bossDone && a.next <= 0 && (a.endless || t < a.span - 1.5)) {
+ if (!a.boss && !a.bossDone && a.next <= 0 && (a.endless || t < a.span - 2)) {
   spawnWave()
  }
 
- // Update player shots
+ // Update player laser shots
  for (const s of a.shots) {
   s.y += s.vy * dt
   s.x += s.vx * dt
+ }
+
+ // Update flame particles
+ for (const fl of a.flames) {
+  fl.x += fl.vx * dt
+  fl.y += fl.vy * dt
+  fl.r += dt * 26
+  fl.life -= dt
+  if (fl.life <= 0) { fl.dead = true; continue }
+  for (const b of a.rocks) {
+   if (b.dead) continue
+   if (Math.hypot(sx(b.x) - fl.x, b.y - fl.y) < b.r + fl.r * 0.85) {
+    fl.dead = true
+    damageRock(a, b, 1, fl.x, fl.y)
+    break
+   }
+  }
+  if (!fl.dead && a.boss && Math.hypot(sx(a.boss.x) - fl.x, a.boss.y - fl.y) < a.boss.r + fl.r * 0.7) {
+   fl.dead = true
+   damageBoss(a, 1, fl.x, fl.y)
+  }
+ }
+
+ // Update homing missiles
+ for (const m of a.missiles) {
+  m.life -= dt
+  if (m.life <= 0) { m.dead = true; continue }
+  // Find nearest target
+  let tx = null, ty = null, bestD = 99999
+  if (a.boss) {
+   tx = sx(a.boss.x); ty = a.boss.y; bestD = Math.hypot(tx - m.x, ty - m.y)
+  }
+  for (const b of a.rocks) {
+   if (b.dead || b.y < 0) continue
+   const bx = sx(b.x)
+   const d = Math.hypot(bx - m.x, b.y - m.y)
+   if (d < bestD) { bestD = d; tx = bx; ty = b.y }
+  }
+  if (tx != null) {
+   const dx = tx - m.x, dy = ty - m.y, len = Math.hypot(dx, dy) || 1
+   m.vx += ((dx / len) * 620 - m.vx) * Math.min(1, dt * 6.5)
+   m.vy += ((dy / len) * 620 - m.vy) * Math.min(1, dt * 6.5)
+  }
+  m.x += m.vx * dt
+  m.y += m.vy * dt
+  if (Math.random() < 0.65) trails.push({ x: m.x, y: m.y + 4, r: 3.2, life: 0.2, col: '#d57bff' })
+
+  for (const b of a.rocks) {
+   if (b.dead) continue
+   if (Math.hypot(sx(b.x) - m.x, b.y - m.y) < b.r + 14) {
+    m.dead = true
+    burst(m.x, m.y, '#d57bff', 12, 150)
+    addRing(m.x, m.y, '#d57bff', 45)
+    damageRock(a, b, 2, m.x, m.y)
+    break
+   }
+  }
+  if (!m.dead && a.boss && Math.hypot(sx(a.boss.x) - m.x, a.boss.y - m.y) < a.boss.r + 12) {
+   m.dead = true
+   burst(m.x, m.y, '#d57bff', 12, 150)
+   damageBoss(a, 2, m.x, m.y)
+  }
  }
 
  // Update Boss
@@ -465,79 +692,45 @@ function update(dt) {
   const B = a.boss
   B.flash = Math.max(0, B.flash - dt * 8)
   if (B.y < B.targetY) {
-   B.y += (B.targetY - B.y) * Math.min(1, dt * 4.5)
+   B.y += (B.targetY - B.y) * Math.min(1, dt * 4)
   } else {
-   B.x += B.dx * dt
+   B.x += B.dx * dt * timeScale
    if (Math.abs(B.x) > 0.72) B.dx = -Math.sign(B.x) * Math.abs(B.dx)
-   B.fire -= dt
+   B.fire -= dt * timeScale
    if (B.fire <= 0) {
     B.pattern = (B.pattern + 1) % 3
-    B.fire = Math.max(0.65, 1.35 - B.tier * 0.14)
+    B.fire = Math.max(0.9, 1.65 - B.tier * 0.14)
     const bx = sx(B.x)
+    const spd = 205 + B.tier * 16
     if (B.pattern === 0) {
-     // Aimed burst
-     const dx = sx(a.x) - bx, dy = y - B.y
-     const len = Math.hypot(dx, dy) || 1
-     const spd = 290 + B.tier * 25
+     const dx = shipPx - bx, dy = y - B.y, len = Math.hypot(dx, dy) || 1
      a.eShots.push({ x: bx, y: B.y + 24, vx: (dx / len) * spd, vy: (dy / len) * spd, r: 7 })
     } else if (B.pattern === 1) {
-     // 3-way spread
      for (const ang of [-0.32, 0, 0.32]) {
-      const spd = 260 + B.tier * 20
       a.eShots.push({ x: bx, y: B.y + 24, vx: Math.sin(ang) * spd, vy: Math.cos(ang) * spd, r: 7 })
      }
     } else {
-     // Twin cannon parallel
-     const spd = 310 + B.tier * 22
-     a.eShots.push({ x: bx - 28, y: B.y + 18, vx: 0, vy: spd, r: 7 })
-     a.eShots.push({ x: bx + 28, y: B.y + 18, vx: 0, vy: spd, r: 7 })
+     a.eShots.push({ x: bx - 28, y: B.y + 18, vx: 0, vy: spd + 15, r: 7 })
+     a.eShots.push({ x: bx + 28, y: B.y + 18, vx: 0, vy: spd + 15, r: 7 })
     }
    }
   }
-  // Shots hitting boss
   const bx = sx(B.x)
   for (const s of a.shots) {
    if (s.dead) continue
    if (Math.hypot(sx(s.x) - bx, s.y - B.y) < B.r + 8) {
     s.dead = true
-    B.hp--
-    B.flash = 1
-    window.OrbitAudio?.hit()
-    burst(sx(s.x), s.y, B.col, 5, 100)
-    if (B.hp <= 0) {
-     const bonus = 450 + B.tier * 180
-     const bonusGold = 25 + B.tier * 10
-     a.score += bonus
-     a.coins += bonusGold
-     window.OrbitAudio?.bossDown()
-     addShake(16)
-     burst(bx, B.y, B.col, 42, 260)
-     burst(bx, B.y, '#ffe674', 24, 210)
-     addRing(bx, B.y, B.col, 130)
-     addRing(bx, B.y, '#ffe674', 90)
-     addFloat(bx, B.y, '+' + bonus + ' PUAN!', '#ffe674', 20)
-     addFloat(bx, B.y + 24, '+' + bonusGold + ' ●', '#5dff9e', 16)
-     a.eShots = []
-     a.boss = null
-     if (a.endless) {
-      a.wave++
-      a.nextBossAt = t + 45
-      if (a.hp < a.maxHp) { a.hp++; addFloat(sx(a.x), y - 40, 'DALGA TAMİRİ +1 ♥', '#5dff9e', 15) }
-     } else {
-      a.bossDone = true
-      setTimeout(() => { if (mode === 'play') finish(true) }, 750)
-     }
-     break
-    }
+    damageBoss(a, 1, sx(s.x), s.y)
+    if (!a.boss) break
    }
   }
  }
 
  // Update enemy plasma shots
  for (const es of a.eShots) {
-  es.x += es.vx * dt
-  es.y += es.vy * dt
-  if (Math.hypot(es.x - sx(a.x), es.y - y) < es.r + 16) {
+  es.x += es.vx * dt * timeScale
+  es.y += es.vy * dt * timeScale
+  if (Math.hypot(es.x - shipPx, es.y - y) < es.r + 16) {
    es.dead = true
    if (a.active > 0) {
     a.score += 20
@@ -548,83 +741,36 @@ function update(dt) {
   }
  }
 
- // Update rocks, stars, drones
- const magRadius = a.buffs.magnet > 0 ? 380 : st.magnetR
- const shipPx = sx(a.x)
-
+ // Update rocks & drones
  for (const b of a.rocks) {
+  if (b.dead) continue
   b.flash = Math.max(0, (b.flash || 0) - dt * 8)
-  b.y += b.v * H * dt
-  b.x += b.dx * dt
-  if (Math.abs(b.x) > 0.96) b.dx = -Math.sign(b.x) * Math.abs(b.dx)
-
-  // Star magnet pull
-  if (b.kind === 'star' && magRadius > 0) {
-   const bx = sx(b.x)
-   const dist = Math.hypot(shipPx - bx, y - b.y)
-   if (dist < magRadius && dist > 1) {
-    const pull = (a.buffs.magnet > 0 ? 520 : 280) * (1 - dist / magRadius + 0.35)
-    b.x += ((shipPx - bx) / dist) * (pull / widthLimit()) * dt
-    b.y += ((y - b.y) / dist) * pull * dt
-   }
-  }
+  b.y += b.v * H * dt * timeScale
+  b.x += b.dx * dt * timeScale
+  if (Math.abs(b.x) > 0.94) b.dx = -Math.sign(b.x) * Math.abs(b.dx)
 
   // Drone shoots plasma
-  if (b.kind === 'drone' && b.y > 20 && b.y < H * 0.62) {
-   b.fire -= dt
+  if (b.kind === 'drone' && b.y > 20 && b.y < H * 0.6) {
+   b.fire -= dt * timeScale
    if (b.fire <= 0) {
-    b.fire = rand(1.4, 2.2)
-    a.eShots.push({ x: sx(b.x), y: b.y + 18, vx: 0, vy: 280 + level * 25, r: 6 })
+    b.fire = rand(1.8, 2.7)
+    a.eShots.push({ x: sx(b.x), y: b.y + 18, vx: 0, vy: 195 + level * 15, r: 6 })
    }
   }
 
   // Player laser collisions
-  if (b.kind !== 'star') {
-   for (const s of a.shots) {
-    if (s.dead || Math.abs(sx(s.x) - sx(b.x)) > b.r + 4 || Math.abs(b.y - s.y) > b.r + 12) continue
-    s.dead = true
-    b.hp--
-    b.flash = 1
-    if (b.hp <= 0) {
-     const bx = sx(b.x)
-     const big = b.kind === 'heavy' || b.kind === 'drone'
-     window.OrbitAudio?.explode(big)
-     if (big) addShake(5)
-     burst(bx, b.y, b.kind === 'drone' ? '#ff668f' : (b.kind === 'split' ? '#c77dff' : '#ffad69'), big ? 20 : 13)
-     if (big) addRing(bx, b.y, b.kind === 'drone' ? '#ff668f' : '#ffad69', 52)
-     const base = b.kind === 'drone' ? 95 : b.kind === 'heavy' ? 70 : b.kind === 'split' ? 50 : 25
-     bumpCombo(bx, b.y, base, '#ffd485')
-     if (b.kind === 'drone') maybeDropPickup(b.x, b.y, 0.36)
-     else if (b.kind === 'heavy') maybeDropPickup(b.x, b.y, 0.24)
-     else if (b.kind === 'split') {
-      // Split into 2 fast mini fragments
-      for (const dir of [-1, 1]) {
-       a.rocks.push({
-        x: clamp(b.x + dir * 0.08, -0.92, 0.92), y: b.y, r: 14, kind: 'rock', hp: 1, maxHp: 1,
-        dx: dir * rand(0.35, 0.58), spin: dir * 4, v: b.v * 1.18, flash: 0
-       })
-      }
-      maybeDropPickup(b.x, b.y, 0.16)
-     }
-     b.dead = true
-     break
-    } else {
-     window.OrbitAudio?.hit()
-     burst(sx(s.x), s.y, '#ffe5b4', 4, 90)
-    }
-   }
+  for (const s of a.shots) {
+   if (s.dead || Math.abs(sx(s.x) - sx(b.x)) > b.r + 5 || Math.abs(b.y - s.y) > b.r + 12) continue
+   s.dead = true
+   damageRock(a, b, 1, sx(s.x), s.y)
+   if (b.dead) break
   }
 
   // Ship collision
   if (!b.dead && Math.abs(shipPx - sx(b.x)) < b.r + 16 && Math.abs(b.y - y) < b.r + 20) {
    const bx = sx(b.x)
-   if (b.kind === 'star') {
-    a.coins += 3
-    bumpCombo(bx, b.y, 70, '#ffe674')
-    window.OrbitAudio?.star(a.combo)
-    burst(bx, b.y, '#ffe674', 12)
-    addFloat(bx, b.y + 12, '+3 ●', '#ffdc57', 12)
-   } else if (a.active > 0) {
+   if (a.active > 0) {
+    a.coins += 2
     bumpCombo(bx, b.y, 45, '#62ffe8')
     window.OrbitAudio?.explode(false)
     burst(bx, b.y, '#62ffe8', 16)
@@ -633,9 +779,16 @@ function update(dt) {
    }
    b.dead = true
   }
+
+  // Meteor reaches bottom -> lose HP!
+  if (!b.dead && b.y >= H + 10) {
+   b.dead = true
+   meteorLeaked(a, sx(b.x))
+  }
  }
 
  // Update Power-Up Pickups
+ const magRadius = st.magnetR
  for (const p of a.pickups) {
   p.spin += dt * 3
   p.y += p.vy * dt
@@ -643,41 +796,47 @@ function update(dt) {
   if (magRadius > 0) {
    const dist = Math.hypot(shipPx - px, y - p.y)
    if (dist < magRadius && dist > 1) {
-    p.x += ((shipPx - px) / dist) * (320 / widthLimit()) * dt
-    p.y += ((y - p.y) / dist) * 320 * dt
+    p.x += ((shipPx - px) / dist) * (310 / widthLimit()) * dt
+    p.y += ((y - p.y) / dist) * 310 * dt
    }
   }
-  if (Math.hypot(shipPx - sx(p.x), y - p.y) < 34) {
+  if (Math.hypot(shipPx - sx(p.x), y - p.y) < 36) {
    p.dead = true
-   window.OrbitAudio?.powerup()
    const pm = POWER_META[p.kind]
+   if (p.kind === 'slow') window.OrbitAudio?.slow()
+   else if (p.kind === 'shield') window.OrbitAudio?.shield()
+   else window.OrbitAudio?.powerup()
    burst(sx(p.x), p.y, pm.col, 18, 170)
-   addRing(sx(p.x), p.y, pm.col, 62)
+   addRing(sx(p.x), p.y, pm.col, 64)
+
    if (p.kind === 'spread') {
-    a.buffs.spreadLv = Math.min(2, (a.buffs.spread > 0 ? a.buffs.spreadLv : 0) + 1)
-    a.buffs.spread = 9
-    addFloat(sx(p.x), p.y - 10, a.buffs.spreadLv >= 2 ? pm.label3 : pm.label, pm.col, 15)
-   } else if (p.kind === 'rapid') {
-    a.buffs.rapid = 8
-    addFloat(sx(p.x), p.y - 10, pm.label, pm.col, 15)
-   } else if (p.kind === 'magnet') {
-    a.buffs.magnet = 10
+    a.buffs.spread.lv = Math.min(2, (a.buffs.spread.t > 0 ? a.buffs.spread.lv : 0) + 1)
+    a.buffs.spread.t = pm.dur
+    addFloat(sx(p.x), p.y - 10, a.buffs.spread.lv >= 2 ? pm.label3 : pm.label, pm.col, 15)
+   } else if (p.kind === 'shield') {
+    a.active = Math.max(a.active, pm.dur)
     addFloat(sx(p.x), p.y - 10, pm.label, pm.col, 15)
    } else if (p.kind === 'heal') {
     if (a.hp < a.maxHp) {
      a.hp++
      addFloat(sx(p.x), p.y - 10, pm.label, pm.col, 15)
     } else {
-     a.score += 120
-     addFloat(sx(p.x), p.y - 10, '+120 BONUS', pm.col, 15)
+     a.score += 150
+     a.coins += 5
+     addFloat(sx(p.x), p.y - 10, '+150 & +5●', pm.col, 15)
     }
+   } else if (a.buffs[p.kind]) {
+    a.buffs[p.kind].t = pm.dur
+    addFloat(sx(p.x), p.y - 10, pm.label, pm.col, 15)
    }
   }
  }
 
  a.shots = a.shots.filter(s => s.y > -20 && !s.dead)
+ a.flames = a.flames.filter(fl => !fl.dead)
+ a.missiles = a.missiles.filter(m => !m.dead && m.y > -40 && m.y < H + 40)
  a.eShots = a.eShots.filter(s => s.y < H + 30 && s.x > -30 && s.x < W + 30 && !s.dead)
- a.rocks = a.rocks.filter(b => b.y < H + 50 && !b.dead)
+ a.rocks = a.rocks.filter(b => !b.dead)
  a.pickups = a.pickups.filter(p => p.y < H + 40 && !p.dead)
 
  if (a.hp <= 0) finish(false)
@@ -756,6 +915,24 @@ function drawHexShield(x, y, r) {
  c.restore()
 }
 
+function drawBeam(x, y) {
+ const pulse = 1 + Math.sin(clock * 45) * 0.16
+ c.save()
+ // Outer glow beam
+ c.fillStyle = '#4dfcff33'
+ c.fillRect(x - 20 * pulse, 0, 40 * pulse, y - 34)
+ // Mid beam
+ c.fillStyle = '#56f6ffaa'
+ c.fillRect(x - 10 * pulse, 0, 20 * pulse, y - 34)
+ // Core white beam
+ c.fillStyle = '#ffffff'
+ c.fillRect(x - 4 * pulse, 0, 8 * pulse, y - 34)
+ // Muzzle flash
+ glow(x, y - 36, 36 * pulse, '#4dfcffcc')
+ disc(x, y - 36, 9 * pulse, '#ffffff')
+ c.restore()
+}
+
 function drawDrone(b) {
  c.save()
  c.translate(sx(b.x), b.y)
@@ -777,8 +954,6 @@ function drawBoss(B) {
  c.translate(bx, B.y)
  const flash = B.flash > 0.2
  glow(0, 0, B.r * 2.1, B.col + '55')
-
- // Rotating outer energy ring
  c.save()
  c.rotate(clock * 1.1)
  c.strokeStyle = flash ? '#ffffff' : B.col
@@ -786,16 +961,12 @@ function drawBoss(B) {
  c.setLineDash([12, 8])
  c.beginPath(); c.arc(0, 0, B.r + 12, 0, TAU); c.stroke()
  c.restore()
-
- // Twin wing turrets
  for (const d of [-1, 1]) {
   c.save(); c.scale(d, 1)
   poly(flash ? '#fff' : '#231347', 18, -16, 48, 2, 42, 24, 18, 14)
   block(24, 14, 8, 14, flash ? '#fff' : B.col)
   c.restore()
  }
-
- // Main octagon hull
  c.beginPath()
  for (let i = 0; i < 8; i++) {
   const ang = (i * TAU) / 8 + Math.PI / 8
@@ -809,8 +980,6 @@ function drawBoss(B) {
  c.strokeStyle = flash ? '#ffffff' : B.col
  c.lineWidth = 3
  c.stroke()
-
- // Glowing core
  disc(0, 0, 15 + Math.sin(clock * 9) * 2, flash ? '#fff' : B.col)
  disc(0, 0, 8, '#ffffff')
  c.restore()
@@ -838,9 +1007,10 @@ function draw(home) {
  glow(W * 0.86, H * 0.64, H * 0.72, glowCols[level] || glowCols[0])
  glow(W * 0.1, H * 0.52, H * 0.51, '#356ffd70')
 
+ const starSpeed = home ? 6 : (a.buffs?.slow?.t > 0 ? 28 : 60)
  for (const [x, y, k] of stars) {
-  const py = (y * H + clock * (home ? 7 : 82) * (k + 0.18)) % H
-  block(x * W, py, k * 2 + 0.35, k * (home ? 2 : 5.5) + 0.4, k > 0.6 ? '#fffcdf' : '#b7acffa6')
+  const py = (y * H + clock * starSpeed * (k + 0.18)) % H
+  block(x * W, py, k * 2 + 0.35, k * (home ? 2 : 4.5) + 0.4, k > 0.6 ? '#fffcdf' : '#b7acffa6')
   if (k > 0.954) block(x * W - 3, py + 1, 8, 1, 'white')
  }
 
@@ -861,6 +1031,22 @@ function draw(home) {
   return
  }
 
+ // Time-slow icy screen tint
+ if (a.buffs.slow.t > 0) {
+  block(0, 0, W, H, '#48c8ff16')
+ }
+
+ // Bottom danger zone flash when meteor escapes or gets very close
+ let nearBottom = false
+ for (const b of a.rocks) { if (b.y > H * 0.76) { nearBottom = true; break } }
+ if (nearBottom || a.bottomFlash > 0) {
+  const alpha = Math.min(0.55, a.bottomFlash * 0.7 + (nearBottom ? 0.16 + Math.sin(clock * 14) * 0.08 : 0))
+  const g = c.createLinearGradient(0, H - 64, 0, H)
+  g.addColorStop(0, 'rgba(255,60,90,0)')
+  g.addColorStop(1, `rgba(255,60,90,${alpha.toFixed(3)})`)
+  block(0, H - 64, W, 64, g)
+ }
+
  // Engine trails
  for (const tr of trails) {
   c.globalAlpha = clamp(tr.life / 0.28, 0, 1) * 0.55
@@ -868,12 +1054,38 @@ function draw(home) {
  }
  c.globalAlpha = 1
 
+ // Continuous Beam Weapon
+ if (a.buffs.beam.t > 0) drawBeam(sx(a.x), shipY())
+
+ // Flame stream
+ for (const fl of a.flames) {
+  const k = clamp(fl.life / fl.maxLife, 0, 1)
+  c.save()
+  c.globalAlpha = k * 0.88
+  glow(fl.x, fl.y, fl.r * 1.4, '#ff550088')
+  disc(fl.x, fl.y, fl.r * 0.75, '#ff8822')
+  disc(fl.x, fl.y, fl.r * 0.4, '#fff299')
+  c.restore()
+ }
+
  // Player shots
  for (const s of a.shots) {
   const x = sx(s.x)
-  const col = a.buffs.rapid > 0 ? '#ffad56' : '#56f6ff'
+  const col = a.buffs.rapid.t > 0 ? '#ffad56' : '#56f6ff'
   block(x - 3, s.y, 6, 20, col)
   block(x - 1, s.y, 2, 17, '#ffffff')
+ }
+
+ // Homing missiles
+ for (const m of a.missiles) {
+  const ang = Math.atan2(m.vy, m.vx) + Math.PI / 2
+  c.save()
+  c.translate(m.x, m.y)
+  c.rotate(ang)
+  glow(0, 0, 16, '#d57bff99')
+  poly('#e8b8ff', 0, -10, 5, 6, -5, 6)
+  disc(0, 6, 3, '#ffcf44')
+  c.restore()
  }
 
  // Enemy plasma shots
@@ -887,13 +1099,15 @@ function draw(home) {
  for (const p of a.pickups) {
   const pm = POWER_META[p.kind]
   const px = sx(p.x)
+  const pulse = 1 + Math.sin(clock * 7 + p.spin) * 0.08
   c.save()
   c.translate(px, p.y)
-  glow(0, 0, 28, pm.col + '88')
-  disc(0, 0, 16, '#140f32')
+  c.scale(pulse, pulse)
+  glow(0, 0, 30, pm.col + '99')
+  disc(0, 0, 17, '#140f32')
   c.strokeStyle = pm.col
-  c.lineWidth = 2.5
-  c.beginPath(); c.arc(0, 0, 16, 0, TAU); c.stroke()
+  c.lineWidth = 2.6
+  c.beginPath(); c.arc(0, 0, 17, 0, TAU); c.stroke()
   c.fillStyle = '#ffffff'
   c.font = 'bold 16px system-ui'
   c.textAlign = 'center'
@@ -902,42 +1116,31 @@ function draw(home) {
   c.restore()
  }
 
- // Rocks, Stars, Drones
+ // Rocks & Drones
  for (const b of a.rocks) {
   if (b.kind === 'drone') { drawDrone(b); continue }
+  const bx = sx(b.x)
+  if (b.y > H * 0.74) glow(bx, b.y, b.r * 1.65, '#ff335566')
   c.save()
-  c.translate(sx(b.x), b.y)
+  c.translate(bx, b.y)
   c.rotate(b.spin * t)
-  if (b.kind === 'star') {
-   glow(0, 0, 32, '#ffd144bb')
-   const pts = []
-   for (let i = 0; i < 10; i++) {
-    const r = i % 2 ? 8 : 17
-    pts.push(Math.cos(i * Math.PI / 5) * r, Math.sin(i * Math.PI / 5) * r)
-   }
-   poly('#fff17c', ...pts)
-  } else {
-   const r = b.r
-   const flash = b.flash > 0.2
-   const fill = flash
-    ? '#ffffff'
-    : (b.kind === 'split'
-     ? gradient(-r, r, '#e6b8ff', '#9c4dcc', '#3b185f')
-     : gradient(-r, r, '#ffc199', b.maxHp > 1 ? '#b54c64' : '#805280', '#362054'))
-   poly(fill, -r, -5, -r * 0.5, -r, r * 0.42, -r, r, -6, r * 0.76, r * 0.6, 1, r, -r * 0.77, r * 0.63)
-   if (!flash) {
-    disc(-r * 0.29, -4, r * 0.31, '#49204091')
-    disc(r * 0.34, 6, r * 0.2, '#4521569a')
-   }
-   c.restore()
-   if (b.maxHp > 1 && b.hp < b.maxHp) {
-    const bx = sx(b.x)
-    block(bx - 16, b.y - r - 9, 32, 4, '#00000088')
-    block(bx - 16, b.y - r - 9, 32 * (b.hp / b.maxHp), 4, b.kind === 'split' ? '#d18cff' : '#ffad69')
-   }
-   continue
+  const r = b.r
+  const flash = b.flash > 0.2
+  const fill = flash
+   ? '#ffffff'
+   : (b.kind === 'split'
+    ? gradient(-r, r, '#e6b8ff', '#9c4dcc', '#3b185f')
+    : gradient(-r, r, '#ffc199', b.maxHp > 1 ? '#b54c64' : '#805280', '#362054'))
+  poly(fill, -r, -5, -r * 0.5, -r, r * 0.42, -r, r, -6, r * 0.76, r * 0.6, 1, r, -r * 0.77, r * 0.63)
+  if (!flash) {
+   disc(-r * 0.29, -4, r * 0.31, '#49204091')
+   disc(r * 0.34, 6, r * 0.2, '#4521569a')
   }
   c.restore()
+  if (b.maxHp > 1 && b.hp < b.maxHp) {
+   block(bx - 16, b.y - r - 9, 32, 4, '#00000088')
+   block(bx - 16, b.y - r - 9, 32 * (b.hp / b.maxHp), 4, b.kind === 'split' ? '#d18cff' : '#ffad69')
+  }
  }
 
  // Boss
@@ -979,8 +1182,8 @@ function draw(home) {
  c.restore()
 }
 
-// --- HUD Buff Pills ---
-let lastBuffSig = ''
+// --- HUD Buff Pills with Live Duration Bars ---
+let lastBuffDom = ''
 function updateHud() {
  const a = run
  $('bar').value = a.progress
@@ -1002,16 +1205,28 @@ function updateHud() {
  $('boost').textContent = a.active > 0 ? a.active.toFixed(1) + ' s' : a.power < 1 ? Math.ceil((1 - a.power) * cd) + ' s' : 'KALKAN'
  $('boost').style.opacity = a.power === 1 || a.active > 0 ? 1 : 0.62
 
- const activeBuffs = []
- if (a.buffs.spread > 0) activeBuffs.push([POWER_META.spread.icon, (a.buffs.spreadLv >= 2 ? '3x' : '2x') + ' ' + Math.ceil(a.buffs.spread) + 's', POWER_META.spread.col])
- if (a.buffs.rapid > 0) activeBuffs.push([POWER_META.rapid.icon, Math.ceil(a.buffs.rapid) + 's', POWER_META.rapid.col])
- if (a.buffs.magnet > 0) activeBuffs.push([POWER_META.magnet.icon, Math.ceil(a.buffs.magnet) + 's', POWER_META.magnet.col])
- const sig = activeBuffs.map(x => x.join('')).join('|')
- if (sig !== lastBuffSig) {
-  lastBuffSig = sig
-  $('buffs').innerHTML = activeBuffs
-   .map(([ic, txt, col]) => `<span class="buff-pill" style="--buff-col:${col}">${ic} <b>${txt}</b></span>`)
-   .join('')
+ const active = []
+ for (const k of TIMED_BUFFS) {
+  const b = a.buffs[k]
+  if (b.t > 0) {
+   const pm = POWER_META[k]
+   const name = k === 'spread' ? (b.lv >= 2 ? '3x Lazer' : '2x Lazer') : pm.short
+   const pct = clamp((b.t / b.max) * 100, 0, 100).toFixed(1)
+   active.push({ ic: pm.icon, name, sec: b.t.toFixed(1) + 's', pct, col: pm.col })
+  }
+ }
+ if (a.active > 0) {
+  const maxS = Math.max(a.stats.shieldDur, POWER_META.shield.dur)
+  const pct = clamp((a.active / maxS) * 100, 0, 100).toFixed(1)
+  active.push({ ic: POWER_META.shield.icon, name: POWER_META.shield.short, sec: a.active.toFixed(1) + 's', pct, col: POWER_META.shield.col })
+ }
+
+ const html = active
+  .map(x => `<span class="buff-pill" style="--buff-col:${x.col}"><span class="buff-top"><span>${x.ic} ${x.name}</span><b>${x.sec}</b></span><span class="buff-bar"><i style="--pct:${x.pct}%"></i></span></span>`)
+  .join('')
+ if (html !== lastBuffDom) {
+  lastBuffDom = html
+  $('buffs').innerHTML = html
  }
 }
 

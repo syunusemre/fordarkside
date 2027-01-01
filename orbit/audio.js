@@ -71,6 +71,30 @@ window.OrbitAudio = (() => {
    lastLaser = now
    tone('triangle', spread ? 860 : 720, 240, 0.065, 0.045)
   },
+  flame() {
+   const now = performance.now()
+   if (now - lastLaser < 75) return
+   lastLaser = now
+   noise(0.08, 0.065, 950)
+   tone('sawtooth', 260, 110, 0.07, 0.035)
+  },
+  beam() {
+   const now = performance.now()
+   if (now - lastLaser < 110) return
+   lastLaser = now
+   tone('sine', 980, 1180, 0.11, 0.04)
+   tone('triangle', 490, 560, 0.11, 0.025)
+  },
+  missile() {
+   tone('sawtooth', 320, 680, 0.12, 0.045)
+  },
+  slow() {
+   tone('sine', 640, 210, 0.32, 0.1)
+  },
+  leak() {
+   tone('sawtooth', 210, 95, 0.22, 0.12)
+   tone('square', 150, 75, 0.24, 0.08, 0.06)
+  },
   hit() {
    tone('square', 320, 140, 0.05, 0.055)
   },
