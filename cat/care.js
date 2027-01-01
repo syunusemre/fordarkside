@@ -6,11 +6,13 @@ const catSound=(()=>{
  function play(key,p=pet()){
   stop()
   if(!volume||document.hidden)return
+  try{
   const clip=current=clips[key]
   clip.currentTime=0;clip.volume=volume
   clip.preservesPitch=false
   clip.playbackRate=p?(.95+(p.i%5)*.025+(1-maturity(p))*.075):1
   clip.play().catch(()=>{})
+  }catch{/* Audio may be unavailable on mobile. */}
  }
  function settings(){
   settingsPage('Kedi sesleri','<div id="soundBox"><label for="catVolume">Ses düzeyi <output></output></label><input id="catVolume" type="range" min="0" max="100"><button id="mute"></button><button id="testMeow">Miyavlamayı dinle</button><button id="testPurr">Mırlamayı dinle</button></div>',()=>$('settings').click())

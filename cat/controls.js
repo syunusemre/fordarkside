@@ -97,17 +97,21 @@ function cameraFrame(dt){
  const c=activeCat(),small=W/H<.9
  if(home>=8){houseCamera(c,dt);return}
  const center=solo?new T.Vector3(c.x*.97,1.2+c.y*.55,c.z*.94):multi?groupCenter(small):new T.Vector3(c.x,c.y+scale*1.05,c.z)
+ if(multi&&zoom>.68){
+  const far=cats3.some(o=>Math.abs(o.x-center.x)>(small?2.5:6)/zoom||Math.abs(o.z-center.z)>3.5/zoom)
+  if(far)center.set(c.x,c.y+scale,c.z)
+ }
  center.y+=stairHeight(c)+(c.rideHeight||0)*.55;focus.lerp(center,1-Math.exp(-dt*studio.follow))
  const angle=clamp((small?.58:.437)+pitch,.23,1.24)
  const r=(small?13.1:12.1)/(zoom*(solo?(small?.86:.84):1))
  camera.position.set(Math.sin(yaw)*Math.cos(angle)*r,Math.sin(angle)*r,Math.cos(yaw)*Math.cos(angle)*r).add(focus)
- camera.lookAt(focus);camera.updateMatrixWorld()
+ camera.lookAt(focus);camera.updateMatrixWorld();overview()
 }
 function magnify(f){zoom=clamp(zoom*f,.27,2.55)}
 function pointer(){
  $('out').onclick=()=>magnify(.83)
  $('in').onclick=()=>magnify(1.2)
- $('resetView').onclick=()=>{pitch=yaw=0;zoom=1}
+ $('resetView').onclick=()=>{pitch=yaw=0;zoom=1;const c=activeCat();if(c){focus.set(c.x,1,c.z);if(multi)mode(false)}}
  world.onwheel=e=>{e.preventDefault();magnify(Math.exp(-e.deltaY*.0014))}
  const points=new Map()
  window.addEventListener("blur",()=>{drag=null;points.clear()})
@@ -140,7 +144,7 @@ function pointer(){
  world.onpointerup=e=>{
  points.delete(e.pointerId)
  const d=drag;drag=null
- if(studio.photo||!d||d.orbit||activeCat().stair)return
+ if(!activeCat()||studio.photo||!d||d.orbit||activeCat().stair)return
  const moved=Math.hypot(d.x-e.clientX,d.y-e.clientY)>9
  if(d.cat&&!moved){
  if(d.cat!==activeCat())select(d.cat.p.i)

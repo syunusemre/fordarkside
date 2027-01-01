@@ -1,0 +1,58 @@
+#cameraTools #drive{font-size:12px;width:52px;border-radius:16px;background:#b8efd7}
+#laserHead,#laserTip{z-index:1}
+#beam{display:none;pointer-events:none;position:absolute;inset:0}
+.driving main>:not(#world),#pilot[hidden],.tracker[hidden]{display:none!important}
+#pilot{position:fixed;inset:0;z-index:10000;touch-action:none;user-select:none;background:linear-gradient(transparent 76%,#351b172e)}
+#pilotTop,#pedals,#steer,#driveTip{position:absolute}
+#pilotTop,#pedals{display:flex;align-items:center;gap:10px}
+#pilotTop{top:max(13px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);white-space:nowrap;background:#fff6e4ed;border-radius:28px;padding:5px;box-shadow:0 3px 6px #51251952}
+#pilotTop b{max-width:24vw;overflow:hidden;text-overflow:ellipsis}
+#pilot button{min-height:45px;padding:6px 14px 9px;font-size:14px;touch-action:none}
+#steer,#pedals{bottom:max(30px,env(safe-area-inset-bottom))}
+#steer{left:max(18px,env(safe-area-inset-left));width:110px;height:110px;border-radius:50%;background:#532f2466;border:3px solid #fff9e9db;display:grid;place-items:center}
+#steer i{background:linear-gradient(#fffbe9,#ffbb79);width:50px;height:50px;border-radius:50%;border:2px solid #904229;box-shadow:0 4px #844026;pointer-events:none}
+#pedals{right:max(14px,env(safe-area-inset-right))}
+#pedals button{width:clamp(60px,18vw,82px);aspect-ratio:1;border-radius:50%;padding:0}
+#pedals #leap{background:#a8efd6;margin-bottom:44px}
+#sprint[aria-pressed=true]{background:#ff995e}
+#driveTip{bottom:8px;color:white;text-shadow:0 1px 4px black;width:100%;text-align:center;font-size:12px;pointer-events:none}
+.tracker{position:absolute;transform:translate(-50%,-112%);border-radius:18px;max-width:102px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;font-size:12px;padding:4px 9px 6px;min-width:28px;min-height:25px;box-shadow:0 2px #84432d;z-index:1}
+main>:is(aside,header,nav,footer,#cameraTools,#careDock,#mode,#decorate,#salonBack){z-index:3}
+@media(pointer:coarse),(max-width:1100px),(max-height:600px){
+ header{gap:5px}
+ #coins b{display:none}
+ #coins{padding-inline:5px;gap:2px;font-size:12px}
+ #coins svg{width:20px}
+ #profile strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #daily b:not(:empty){right:-2px;top:-5px}
+ #cameraTools{align-items:center}
+}
+@media(orientation:portrait) and (max-width:760px){
+ #profile{max-width:calc(100vw - 215px);min-width:0}
+ #profile>div,#profile strong{min-width:0}
+ #cameraTools{gap:6px;right:var(--r)}
+ #cameraTools #drive{width:46px}
+ #stats{top:64px}
+ #mode button{min-width:0;white-space:nowrap;padding-inline:3px}
+ #mode{top:calc(var(--t) + 101px)}
+ #hint{pointer-events:none}
+}
+@media(orientation:landscape) and (max-width:940px){
+ #mode{left:48%;top:var(--t)}
+ #profile{max-width:23vw}
+ #profile div{min-width:0}
+ #profile small:last-child{display:none}
+ #coins{max-width:88px}
+ #cameraTools #drive{position:static}
+}
+@media(orientation:landscape) and (max-width:740px){
+ #cameraTools #drive{position:static}
+ #mode{left:46%;font-size:11px}
+ #stats,#stats div{width:88px}
+ #careDock{left:calc(var(--l) + 115px)}
+ #profile{max-width:22vw}
+ #mode button{padding-inline:5px}
+ #daily,#settings{width:37px;min-height:38px;height:38px}
+ #coins svg{display:none}
+ #profile meter{width:30px}
+}

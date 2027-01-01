@@ -12,7 +12,7 @@ const themes=[
  ['Üst kat','Yastık','Bulut','#9a73d1','#efbbda']]
 function park(){
  rides=[]
- if(home===0||home>=8){edge=home===0?17:9;front=home===0?6:3.7;return}
+ if(home===0||home>=8){edge=home===0?17:9;front=home===0?10:3.7;return}
  const outside=home>0&&home<8
  edge=outside?38:19
  front=outside?14:11
@@ -122,7 +122,7 @@ function stopRide(c){
  const s=c.ride.spot
  if(s.arm)s.arm.rotation.set(0,0,0)
  if(s.special)resetZone(s)
- s.rider=null;c.ride=null;c.rideHeight=0;c.action='';c.until=0
+ s.rider=null;c.ride=null;Object.assign(c,s.exit||{x:s.x,z:s.z});c.rideHeight=0;c.action='';c.until=0
  }
 }
 function beginRide(c,s){
@@ -142,7 +142,7 @@ function rideFrame(c){
  const f=clamp((t-2.3)/2.25,0,1),v=f*f*(2-f)
  c.angle=Math.PI/2
  if(t<2.3){
- c.x=x-3.1+2.75*t/2.3;h=Math.min(2.4,Math.ceil(t*3.6)*.4)
+ c.x=x-3.1+2.75*t/2.3;h=Math.min(2.4,.4+Math.floor((c.x-x+3.13)/.34)*.4)
  c.step=t*9
  }else{
  c.x=x-.35+3.95*v;h=slideY(v)
@@ -159,13 +159,12 @@ function rideFrame(c){
  const a=t*(k==='spin'?1.65:2.4)
  s.arm.rotation.y=a
  c.x=x+1.18*Math.cos(a);c.z=z-1.18*Math.sin(a)
- c.angle=a+Math.PI;h=k==='spin'?.39:.13+.38*Math.abs(Math.sin(t*5))
+ c.angle=a+Math.PI;h=k==='spin'?.39:.42+.38*Math.abs(Math.sin(t*5))
  c.step=t*10
  }
  c.rideHeight=h
  if(t>=end){
  stopRide(c);c.wait=clock+4
- if(s.special||k==='swing'||k==='spin'||k==='bounce')c.z=z+2.05
  c.p.v[1]=Math.min(100,c.p.v[1]+12);c.p.xp+=5;data.money+=3;render();tip('Harika! +5 XP · +3 altın')
  }
 }
@@ -242,5 +241,5 @@ function zoneMotion(c,s,t){
  v.position.set(x,home===2?.135+.119*Math.sin(4*a):0,z)
  v.rotation.y=c.angle
  if(home===2)v.rotation.z=.11*Math.cos(a*4)
- return ({2:.31,3:.37,4:.1,7:.54})[home]+v.position.y
+ return ({2:.36,3:.37,4:.1,7:.54})[home]+v.position.y
 }

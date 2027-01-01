@@ -7,7 +7,7 @@ function decay(p){
  p.v=p.v.map((v,j)=>Math.max(0,v-hours*[10,3,4][j]))
  p.time=now
 }
-const maturity=p=>Math.min(1,Math.max(0,(Date.now()-p.born)/604800000)+p.xp/600)
+const maturity=p=>Math.min(1,Math.max(0,(Date.now()-(p.born??Date.now()))/604800000)+p.xp/600)
 const stage=p=>maturity(p)<.35?'Yavru':maturity(p)<1?'Genç':'Yetişkin'
 function lifePanel(p){
  const box=document.createElement('section')
@@ -24,7 +24,7 @@ function jealous(favorite){
  tip(c.p.name+' da sevilmek istiyor!')
 }
 function lifeFrame(c){
- const growth=maturity(c.p),size=scale*(.78+.26*growth)
+ const growth=maturity(c.p),size=Math.min(scale*(.78+.26*growth),c.ride?({slide:.91,swing:.9,run:.96,spin:.95,special:1}[c.ride.spot.action]||1.2):Infinity)
  c.root.scale.setScalar(size)
  c.head.scale.setScalar(([2,9,11].includes(c.p.i)?1:.91)*(1.03-.18*growth))
  c.ring.scale.setScalar(size)

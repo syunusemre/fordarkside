@@ -33,7 +33,7 @@ function spawn(p){
 }
 const mobileDevice=matchMedia("(pointer:coarse), (max-width: 760px)")
 function sizeView(){
- W=world.clientWidth;H=world.clientHeight
+ W=Math.max(1,world.clientWidth);H=Math.max(1,world.clientHeight)
  const aspect=W/H
  renderer.setPixelRatio(studio.ratio());renderer.setSize(W,H)
  camera.fov=aspect<.9?49:39;camera.aspect=aspect
@@ -178,7 +178,8 @@ function animateCat(c,dt,action){
  c.nap=true;travel(c,{x:seat.x,z:seat.z+1.3*seat.k+.71*scale,seat:true},8)
  }else roam(c)
  }
- if(c.stair){advanceSpiral(c);moving=true;facing=c.angle}
+ if(pilot.controls(c)){moving=c.speed>.08;facing=c.angle;lift=pilot.air;tilt=-.17*lift}
+ else if(c.stair){advanceSpiral(c);moving=true;facing=c.angle}
  else if(c.jump){
  const {start,from,to}=c.jump,u=data.motion?clamp((clock-start)/.77,0,1):1
  const f=clamp((u-.14)/.86,0,1)
@@ -207,7 +208,7 @@ function animateCat(c,dt,action){
  if(c.watching>clock&&doing==='sit')facing=Math.PI
  if(scratching)facing=Math.atan2(stake.x-c.x,stake.z-c.z)
  if(playing)facing=Math.atan2(game.center.x-c.x,game.center.z-c.z)
- if(!c.stair&&!c.ride&&!c.goal?.destination&&!c.jump&&!c.on&&!scratching&&!inGame&&!c.groom&&!c.snuggle){
+ if(!pilot.controls(c)&&!c.stair&&!c.ride&&!c.goal?.destination&&!c.jump&&!c.on&&!scratching&&!inGame&&!c.groom&&!c.snuggle){
  for(const o of cats3){
  if(solo||o.stair||!o.root.visible||doing==='sleep'||o===c||o.on||o.jump)continue
  const d=dist(c,o)
@@ -223,32 +224,35 @@ function animateCat(c,dt,action){
  c.angle+=Math.atan2(Math.sin(facing-c.angle),Math.cos(facing-c.angle))*Math.min(1,dt*7.6)
  const paw=tracking&&c.pounce>clock?Math.sin((c.pounce-clock)/.44*Math.PI):playing?Math.max(0,Math.cos((clock-game.ready)*3.5-Math.atan2(c.z-game.center.z,c.x-game.center.x)))**3:0
  rideFrame(c)
+ if(!c.ride&&!c.stair&&!c.jump)paths.project(c)
  const stride=c.ride?Number(["run","catch"].includes(c.ride.spot.action)||c.ride.spot.action==="slide"&&clock-c.ride.start<2.3):moving?Math.min(1,c.speed/(1.4*Math.sqrt(scale))):0
  const rest=doing==='sleep'&&!c.jump&&!c.goal
 
  c.bowl.visible=doing==='eat'
  c.bowl.position.set(c.x+Math.sin(c.angle)*scale,c.y,c.z+Math.cos(c.angle)*scale)
  const surface=c.ride?c.rideHeight:contactHeight(c)+stairHeight(c)
- c.root.position.set(c.x,c.jump?c.y:surface,c.z)
+ c.root.position.set(c.x,c.jump?c.y:surface+(pilot.controls(c)?pilot.air*1.14*scale:0),c.z)
  c.pivot.rotation.y=c.angle
  c.pivot.rotation.x=c.ride?.spot.action==="swing"?c.ride.spot.arm.rotation.x:c.ride?.spot.action==="slide"?.64*Math.sin(Math.PI*clamp((c.x-c.ride.spot.node.position.x+.35)/3.95,0,1)):0
  poseCat(c,dt,{rest,stride,phase,lift,tilt,scratching,paw,playing:playing||(tracking&&!moving),doing,moving})
  companionPose(c)
  dress(c);lifeFrame(c)
- c.ring.visible=!laser.active&&!studio.photo&&!c.ride&&(selected||multi&&!c.snuggle)
+ c.ring.visible=!pilot.active&&!laser.active&&!studio.photo&&!c.ride&&(selected||multi&&!c.snuggle)
  c.ring.position.set(c.x,surface+.018,c.z)
  c.shade.position.set(c.x,surface+.008,c.z)
  if(selected){
- $('bubble').style.visibility=c.stair||c.ride||c.p.v[0]<=20?'hidden':''
+ $('bubble').style.visibility=zoom<.72||c.stair||c.ride||c.p.v[0]<=20?'hidden':''
  const v=new T.Vector3(c.x,c.y+stairHeight(c)+(2.41-c.fold*(c.kind===3||c.kind===4?0:c.kind===5?.38:.88))*scale,c.z).project(camera),size=H*scale*.249
  $('pet').style.cssText='width:'+size+'px;height:'+size+'px;left:'+clamp((1+v.x)*W/2,74,W-74)+'px;top:'+Math.max(96,(1-v.y)*H/2)+'px'
  }
 }
+let graphicsLost=false
 function tick(now){
  requestAnimationFrame(tick)
- if(document.hidden||now-last<studio.interval)return
- const dt=Math.min(.22,(now-last)/1000)
+ if(document.hidden||!world.clientWidth||!world.clientHeight||now-last<studio.interval)return
+ const dt=Math.min(.15,(now-last)/1000)
  last=now
+ if(graphicsLost)return
  if(treatment.active){treatment.frame(dt);return}
  if(studio.frozen&&activeCat()){
   if(W!==world.clientWidth||H!==world.clientHeight)sizeView()
@@ -257,29 +261,33 @@ function tick(now){
  clock+=dt
  if(!data.pets.length){if(cats3.length){removeDeparted();renderer.clear()}return}
  if(W!==world.clientWidth||H!==world.clientHeight)sizeView()
- if(home!==data.place||cats3.length!==data.pets.length){
+ if(home!==data.place||cats3.length!==data.pets.length||!activeCat()||cats3.some(c=>!data.pets.includes(c.p))){
  removeDeparted();data.pets.filter(p=>!cats3.some(c=>c.p===p)).forEach(spawn);layout()
  }
  const visible=visibleCats()
  for(const c of cats3){
  c.root.visible=c.shade.visible=visible.includes(c)
- if(!c.root.visible){c.ring.visible=c.bowl.visible=false;if(c.warning)c.warning.hidden=true}
+ if(!c.root.visible){if(c.pin)c.pin.hidden=true;c.ring.visible=c.bowl.visible=false;if(c.warning)c.warning.hidden=true}
  }
  if(game?.team.some(c=>!visible.includes(c)))game=null
- if(!laser.active&&!visible.some(c=>c.stair)){companions(visible);social(visible)}
- if(laser.active)laser.frame(dt);else cameraFrame(dt)
+ if(!pilot.active&&!laser.active&&!visible.some(c=>c.stair)){companions(visible);social(visible)}
+ if(!Number.isFinite(focus.x+focus.y+focus.z))focus.set(0,1,0)
+ if(pilot.active)pilot.move(dt);else if(laser.active)laser.frame(dt);else cameraFrame(dt)
  sleepLabel()
  updateGame()
  ball.scale.setScalar(Math.min(1,scale*1.16))
  ball.position.y=game?ball.position.y:.088+.32*ball.scale.x;ballShadow.position.set(ball.position.x,.101,ball.position.z)
  if(clock>marker.until)marker.visible=false
- for(const c of visible)animateCat(c,dt)
+ for(const c of visible){animateCat(c,dt);trackPin(c)}
+ if(pilot.eyes)activeCat().root.visible=activeCat().shade.visible=false
  room.userData.sky?.position.copy(camera.position)
  ambientMotion();festiveMotion();renderer.render(scene3,camera)
 }
 if(renderer){
  world.append(renderer.domElement)
- scene3=new T.Scene();camera=new T.PerspectiveCamera(39,1,.1,100)
+ renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();graphicsLost=true;drag=null;laser.stop();tip('Görüntü yenileniyor…')})
+ renderer.domElement.addEventListener('webglcontextrestored',()=>{graphicsLost=false;last=performance.now();sizeView();tip('Oyun devam ediyor')})
+ scene3=new T.Scene();camera=new T.PerspectiveCamera(39,1,.055,520)
  scene3.add(new T.HemisphereLight(0xfffbf6,0xe4c5ba,1.61))
  const sun=new T.DirectionalLight(0xfff1d8,2.02)
  renderer.shadowMap.enabled=true

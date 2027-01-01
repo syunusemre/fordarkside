@@ -3,7 +3,8 @@ function removeDeparted(){
  for(const c of [...cats3]){
  if(data.pets.includes(c.p))continue
  if(c.groom)endGroom()
- c.warning?.remove();scene3.remove(c.root,c.shade,c.ring,c.bowl)
+ stopRide(c)
+ releaseMeshes(c.root);releaseMeshes(c.ring);c.pin?.remove();c.warning?.remove();scene3.remove(c.root,c.shade,c.ring,c.bowl)
  cats3.splice(cats3.indexOf(c),1)
  }
  drag=null;game=null;chase=null

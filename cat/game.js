@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id)
-const fresh=(i,name)=>({i,name,xp:0,v:[100,90,85],acc:0,time:Date.now()})
+const fresh=(i,name)=>({i,name,xp:0,v:[100,90,85],acc:0,time:Date.now(),born:Date.now(),trait:i%4})
 let data
 try{data=loadProgress()}catch{}
 data??={pets:[fresh(0,'Tarçın')],active:0,money:120,owned:[0],motion:true}
@@ -82,8 +82,9 @@ $('close').onclick=()=>dialog.close()
 dialog.onclick=e=>{if(e.target===dialog)dialog.close()}
 function select(i){
  if(i!==data.active&&data.place>=8)changePlace(data.returnPlace??1)
- if(i!==data.active)catSound.play('meow',data.pets.find(p=>p.i===i))
+ const changed=i!==data.active
  busy=false;$("cat").className="";data.active=i;dialog.close();render();clearTimeout(timer);greet()
+ if(changed)catSound.play('meow',pet())
 }
 function list(){
  openPanel('Kedilerim','<p>'+data.pets.length+' / '+breeds.length+' kedi sahiplendin</p><div class="grid">'+breeds.map(([breed],i)=>{
@@ -124,6 +125,7 @@ function namePet(i,p){
  panel.querySelector('form').onsubmit=e=>{
  e.preventDefault()
  if(!input.value.trim()){input.value='';input.reportValidity();return}
+ if(data.pets.some(q=>q.i===i&&q!==p))return select(i)
  if(p)p.name=input.value.trim()
  else data.pets.push(fresh(i,input.value.trim()))
  select(i);if(!p)speak('Yeni evimi sevdim!')

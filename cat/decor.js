@@ -78,6 +78,7 @@ function decorPanel(id=0){
  const b=document.createElement('button');b.textContent=label;b.disabled=disabled;b.onclick=fn;$('decoButtons').append(b)
  }
  if(!item)button('Satın al · '+cost+' altın',()=>{
+ if(data.money<cost||data.decor.some(o=>o.id===id))return
  data.money-=cost;data.decor.push({id,place:home,x:(id%4-1.5)*2.8,z:home>=8?(id<4?1:3):id<4?4.2:7.3,turn:0});commit()
  },data.money<cost)
  else{

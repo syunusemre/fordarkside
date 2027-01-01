@@ -15,11 +15,20 @@ function safeGround(x,z){
  if(z<-.75&&Math.abs(x-stake.x)<.88*stake.k+.36)z=-.38
  if(home>=8){x=Math.max(-5.15,x);if(Math.abs(x-2.4)<.7&&z<.3)z=.5}
  if(home>0&&home<8&&Math.abs(Math.abs(x)-8.65)<1.92&&z<-.28)z=-.22
- return {x,z}
+ return paths.project({x,z})
 }
 function waypoint(c){
  const goal=c.goal
- if(goal.seat||goal.scratch||goal.climb||c.on)return goal
+ if(c.on)return goal
+ if(rides.length){
+  if(!goal.route){
+   paths.project(goal)
+   goal.route=paths.route(c,goal)
+  }
+  while(goal.route.length&&dist(c,goal.route[0])<.1)goal.route.shift()
+  return goal.route[0]||goal
+ }
+ if(goal.seat||goal.scratch||goal.climb)return goal
  // Approach back corners via the clear strip in front of the furniture.
  if(!goal.route){
  const route=[]
@@ -174,7 +183,11 @@ $('explore').onclick=()=>{
  }
  pin.onclick=e=>{e.stopPropagation();dialog.close();visit(obj,commandCats())}
  }
- for(const cat of visibleCats())dot(cat,'',cat===activeCat()?'dot selected':'dot').title=cat.p.name
+ for(const cat of visibleCats()){
+  const pin=dot(cat,'',cat===activeCat()?'dot selected':'dot')
+  pin.title=cat.p.name;pin.style.pointerEvents='auto'
+  pin.onclick=e=>{e.stopPropagation();select(cat.p.i);mode(false,solo);zoom=1;pitch=yaw=0}
+ }
  map.onclick=e=>{
  const r=map.getBoundingClientRect()
  const pt={x:((e.clientX-r.left)/r.width-.5)*edge/.9*2,z:((e.clientY-r.top)/r.height-.1)*(front+3.35)/.79-3.35}

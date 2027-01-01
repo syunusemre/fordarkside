@@ -125,8 +125,7 @@ const studio=(()=>{
    }
   }
   horizonLight(mode)
-  const outside=home>0&&home<8
-  scene3.fog=outside?new T.Fog(scene3.background,24,68):null
+  scene3.fog=null
  }
  function refresh(){
   backdrop=scene3.background.clone();lighting()

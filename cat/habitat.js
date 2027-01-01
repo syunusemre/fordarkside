@@ -77,7 +77,7 @@ function plant(g,x,z,s){
  }
 }
 function buildPlace(){
- if(room)scene3.remove(room)
+ if(room){scene3.remove(room);releaseMeshes(room)}
  drifting=[];ripples=[];spots=[];bulbs=[]
  room=group(scene3);home=data.place
  const beach=home===2,out=home!==0
@@ -167,8 +167,8 @@ function buildPlace(){
  disc(post,'#77cabb',0,1.996,0,.63,.21)
  disc(post,cream,.46,1.62,0,.017,.65)
  oval(post,'#ee5572',.46,1.28,0,.169)
- buildExplore();park();loadDecor();finishMaterials();studio.refresh();room.traverse(m=>{if(m.isMesh&&!m.material.transparent){m.receiveShadow=true;m.castShadow=m.position.y>0&&m.position.z>-5}})
- landscapeDetails()
+ buildExplore();park();paths.build();loadDecor();finishMaterials();studio.refresh();room.traverse(m=>{if(m.isMesh&&!m.material.transparent){m.receiveShadow=true;m.castShadow=m.position.y>0&&m.position.z>-5}})
+ landscapeDetails();surroundings()
  if(home>=8)finishHouse()
  ball=group(room,home>=8?-.65:-half*.46,.37,1.58)
  oval(ball,'#e94771',0,0,0,.318)

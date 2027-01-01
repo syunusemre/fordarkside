@@ -61,12 +61,13 @@ function pawShape(){
 // During stance the paw moves back relative to the shoulder. During swing it clears the floor.
 function legMotion(c,leg,front,sign,step,stride,fold){
  const phase=(step/(2*Math.PI)%1+1)%1
- const stance=.58,plant=phase<stance
+ const gallop=clamp((c.speed-3.4)/2.6,0,1)||0
+ const stance=.58-.18*gallop,plant=phase<stance
  const u=plant?phase/stance:(phase-stance)/(1-stance)
  const swing=plant?0:Math.sin(Math.PI*u)**2
  const amount=stride*(1-fold)
- const z=.33*(plant?1-2*u:-Math.cos(Math.PI*u))*amount
- const y=(.18*swing-(c.body.position.y+c.body.rotation.z*sign*.267))*amount
+ const z=(.33+.16*gallop)*(plant?1-2*u:-Math.cos(Math.PI*u))*amount
+ const y=((.18+.12*gallop)*swing-(c.body.position.y+c.body.rotation.z*sign*.267))*amount
  const foot=leg.children[2],shin=leg.children[1]
  const knee=(front?-.12:.16)*(1+swing)*amount
  foot.position.set(0,-.679+y,.048+z)
